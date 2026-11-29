@@ -19,16 +19,21 @@
 ## Прямые ссылки
 
 ```
+https://cdn.jsdelivr.net/gh/YuriiKP/jkh@main/geo/geosite.dat
+https://cdn.jsdelivr.net/gh/YuriiKP/jkh@main/geo/geoip.dat
+```
+
+Запасной вариант — напрямую с GitHub (если jsDelivr недоступен):
+
+```
 https://raw.githubusercontent.com/YuriiKP/jkh/main/geo/geosite.dat
 https://raw.githubusercontent.com/YuriiKP/jkh/main/geo/geoip.dat
 ```
 
-Зеркало на случай, если GitHub недоступен:
-
-```
-https://cdn.jsdelivr.net/gh/YuriiKP/jkh@main/geo/geosite.dat
-https://cdn.jsdelivr.net/gh/YuriiKP/jkh@main/geo/geoip.dat
-```
+jsDelivr кэширует файлы: после обновления в репозитории новая версия по
+`@main` появляется не сразу (до нескольких часов). Можно закрепить конкретный
+коммит — `.../gh/YuriiKP/jkh@<хеш-коммита>/geo/geosite.dat`: такой адрес
+кэшируется навсегда и не меняется.
 
 ## Как подключить к подписке
 
