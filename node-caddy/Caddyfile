@@ -8,10 +8,15 @@ sub.tvoy-ru-domen.ru {
 			header_up X-Real-IP {remote_host}
 			header_up X-Forwarded-For {remote_host}
 
-            transport http {
-			    dial_timeout 5s
-			    response_header_timeout 10s
-	    	}
+			transport http {
+				dial_timeout 5s
+				# Без tls_timeout Caddy ждёт TLS-хендшейк с панелью бесконечно
+				# (у Caddy по умолчанию таймаута нет). Если канал на зарубеж
+				# режут, /sub/* молча висит, и клиент считает, что
+				# «подписка не обновляется». С таймаутом будет быстрый 502.
+				tls_timeout 5s
+				response_header_timeout 10s
+			}
 
 			# Если на сервере самоподписанный сертификат:
 			# transport http {
