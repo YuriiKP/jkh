@@ -75,6 +75,11 @@ async def get_marzban_user(user_id: int) -> UserResponse | None:
             return None
         print(e)
         return None
+    except Exception as e:
+        # Панель недоступна или ответ не разобрался: подписку просто не показываем —
+        # от этого вызова теперь зависит и /start, ронять его нельзя.
+        print(e)
+        return None
 
     # Если юзер есть в marzban — триала уже не должно быть
     user_tg = await db_manage.get_user_by_id(user_id)

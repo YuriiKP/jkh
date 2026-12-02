@@ -1,3 +1,5 @@
+import html
+
 from aiogram import F
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import CommandObject, CommandStart
@@ -14,6 +16,7 @@ from loader import (
     db_manage,
     deep_links_admin_manage,
     dp,
+    get_full_subscription_url,
     marzban_client,
     subscription_service,
 )
@@ -22,6 +25,7 @@ from utils.marzban_api import MarzbanAPIError
 from utils.subscription import SubscriptionError
 
 from .common import edit_menu_with_image
+from .user.profile import get_marzban_user
 
 
 # Старт с диплинком
@@ -193,6 +197,15 @@ async def process_start_bot(message: Message | CallbackQuery, user_id: str | int
 
     status = user[5] if user else None
 
+    # Для пользователей с активной подпиской показываем ссылку на подключение
+    # и кнопку «Подключиться» прямо в приветственном сообщении.
+    user_marz = await get_marzban_user(user_id)
+    subscription_url = (
+        get_full_subscription_url(user_marz.subscription_url)
+        if user_marz is not None and user_marz.status.value == "active"
+        else None
+    )
+
     # Определяем клавиатуру и текст
     if (
         status in ("admin", "main_admin")
@@ -205,8 +218,15 @@ async def process_start_bot(message: Message | CallbackQuery, user_id: str | int
         await msg_obj.answer(text=text_admin, reply_markup=keyboard)
 
     text = _("start_help_message")
+    if subscription_url:
+        text += "\n\n" + _(
+            "start_subscription_link",
+            full_subscription_url=html.escape(subscription_url, quote=True),
+        )
 
     # Отправляем меню с изображением
     await edit_menu_with_image(
-        event=msg_obj, text=text, reply_markup=user_menu(str(user[7]))
+        event=msg_obj,
+        text=text,
+        reply_markup=user_menu(str(user[7]), subscription_url),
     )

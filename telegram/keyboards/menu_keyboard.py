@@ -7,8 +7,11 @@ from locales import get_text as _
 from tariffs import TARIFFS
 
 
-def user_menu(trial: str):
+def user_menu(trial: str, subscription_url: str | None = None):
     builder = InlineKeyboardBuilder()
+
+    if subscription_url:
+        builder.button(text=_("btn_connect"), url=subscription_url, style="primary")
 
     if trial == "true":
         builder.button(
@@ -20,7 +23,11 @@ def user_menu(trial: str):
 
     builder.button(text=_("btn_profile"), callback_data="btn_profile")
     builder.button(text=_("btn_help"), callback_data="help")
-    builder.adjust(1, 2)
+
+    if subscription_url and trial == "true":
+        builder.adjust(1, 1, 2)
+    else:
+        builder.adjust(1, 2)
 
     return builder.as_markup()
 

@@ -84,6 +84,9 @@ start_help_message: |-
 
   📢 Channel @jkhvpn
 
+start_subscription_link: |-
+  🔗 <b>Link for manual subscription:</b> <code>{full_subscription_url}</code>
+
 trial_days_text: |-
   🔎 <b>Trial period</b>
 
