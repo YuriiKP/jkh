@@ -1,0 +1,50 @@
+# wildcard-cert — один сертификат на все ноды
+
+Один сертификат `DOMAIN + *.DOMAIN` через acme.sh / Let's Encrypt (DNS-01, Cloudflare),
+раздача по нодам и автоматическое продление. Всё запускается одной командой.
+
+Нужно: root на выдающем хосте, `curl`/`openssl`/`ssh`, Cloudflare API Token
+(`Zone:Zone:Read` + `Zone:DNS:Edit`). A-записи не нужны — валидация по TXT.
+
+## Запуск
+
+```bash
+cd tools/wildcard-cert
+nano config.sh     # DOMAIN, ACME_EMAIL, CF_TOKEN, NODES
+./setup.sh
+```
+
+Новая нода: вписать в `NODES` и снова `./setup.sh` — пароль (root ноды) спросит только для неё,
+остальные не трогаются. Запускать можно сколько угодно раз.
+
+## Что делает setup.sh
+
+1. Генерирует SSH-ключ, если его нет (`SSH_KEY` в `config.sh`).
+2. По каждой ноде проверяет вход по ключу; если не пускает — `ssh-copy-id` (пароль один раз) и проверяет снова. Без терминала (cron) на такой ноде — внятная ошибка.
+3. `issue-cert.sh` — ставит acme.sh (если нет) → TXT в Cloudflare → Let's Encrypt → `fullchain.pem` + `privkey.pem` в `LOCAL_CERT_DIR` → `deploy-cert.sh`.
+4. `deploy-cert.sh` — раскладывает файлы по нодам (атомарно) → `docker restart node`. Ноды с тем же сертом пропускает; `FORCE=1 ./deploy-cert.sh` — разложить принудительно.
+5. `verify.sh` — сверяет серийник на всех нодах.
+
+Дальше cron acme.sh раз в день проверяет срок и за ~30 дней до конца продлевает и заново раздаёт сам.
+
+## Подключить серт
+
+- **node API**: в `.env` ноды `SSL_CERT_FILE=/var/lib/pg-node/certs/fullchain.pem`,
+  `SSL_KEY_FILE=/var/lib/pg-node/certs/privkey.pem` — путь уже примонтирован в контейнер.
+- **Xray**: в панели `certificateFile` / `keyFile` → те же файлы (`tlsSettings.certificates`).
+- Xray без Docker: `RESTART_CMD="systemctl restart xray"`.
+
+## Обслуживание
+
+| Задача | Действие |
+|---|---|
+| добавил/заменил ноду | вписать в `NODES` → `./setup.sh` |
+| новый SNI (поддомен) | ничего: wildcard уже валиден |
+| нода лежала при продлении | `./deploy-cert.sh` |
+| проверить серт снаружи | `echo \| openssl s_client -connect <IP>:443 -servername u.$DOMAIN 2>/dev/null \| openssl x509 -noout -serial -enddate` |
+
+## Важно
+
+- `config.sh` содержит токен Cloudflare — не коммитить.
+- Ключ общий: изъятая нода = ключ, валидный для любого поддомена. План смены домена — заранее.
+- acme.sh в `~/.acme.sh`, токен хранит сам; `config.sh` не удалять — из него пути в деплое.

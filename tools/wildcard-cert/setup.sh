@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Один вход: SSH-доступ ко всем нодам + выпуск и раздача сертификата.
+# Идемпотентен: ноды с ключом и с актуальным сертом не трогаются.
+# Новым нодам askpass-пароль спрашивается только при интерактивном запуске.
+set -euo pipefail
+cd "$(dirname "$0")"
+. ./config.sh
+
+die() { echo "❌ $*" >&2; exit 1; }
+
+[ -n "${NODES:-}" ] || die "заполните NODES в config.sh"
+[ -n "${DOMAIN:-}" ] && [ "$DOMAIN" != "example.com" ] || die "заполните DOMAIN в config.sh"
+[ -n "${CF_TOKEN:-}" ] || die "заполните CF_TOKEN в config.sh"
+
+SSH_KEY="${SSH_KEY:-/root/.ssh/id_ed25519}"
+ssh_opts=(-o BatchMode=yes -o ConnectTimeout=8 -p "$SSH_PORT" -i "$SSH_KEY")
+
+# 1. SSH-ключ (приватный — только здесь, на выдающем хосте)
+if [ ! -f "$SSH_KEY" ]; then
+  echo "→ генерирую SSH-ключ $SSH_KEY"
+  mkdir -p "$(dirname "$SSH_KEY")"
+  ssh-keygen -t ed25519 -N '' -f "$SSH_KEY" -C "wildcard-cert deploy" >/dev/null
+fi
+
+# 2. Доступ на каждую ноду: есть ключ — идём дальше, нет — ssh-copy-id (пароль ноды)
+for host in $NODES; do
+  if [ "$SSH_PORT" = "22" ]; then known="$host"; else known="[$host]:$SSH_PORT"; fi
+  ssh-keygen -F "$known" >/dev/null 2>&1 \
+    || ssh-keyscan -p "$SSH_PORT" "$host" >> "$HOME/.ssh/known_hosts" 2>/dev/null
+
+  if ssh "${ssh_opts[@]}" "$REMOTE_USER@$host" true 2>/dev/null; then
+    echo "→ $host: доступ по ключу есть"
+    continue
+  fi
+  if [ ! -t 0 ]; then
+    die "$host: нет доступа по ключу, а спросить пароль не у кого (нет терминала). Запустите ./setup.sh руками."
+  fi
+  echo "→ $host: ключа ещё нет, ставлю (спросит пароль root ноды)"
+  ssh-copy-id -i "$SSH_KEY.pub" -p "$SSH_PORT" "$REMOTE_USER@$host"
+  ssh "${ssh_opts[@]}" "$REMOTE_USER@$host" true 2>/dev/null \
+    || die "$host: после ssh-copy-id вход по ключу так и не работает"
+done
+
+# 3. Сертификат и раздача (issue-cert.sh в конце сам вызывает deploy-cert.sh)
+./issue-cert.sh
+
+# 4. Контроль
+./verify.sh
+
+echo "✅ всё готово"
