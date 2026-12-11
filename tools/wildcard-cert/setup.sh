@@ -4,13 +4,17 @@
 # Новым нодам askpass-пароль спрашивается только при интерактивном запуске.
 set -euo pipefail
 cd "$(dirname "$0")"
-. ./config.sh
 
 die() { echo "❌ $*" >&2; exit 1; }
 
-[ -n "${NODES:-}" ] || die "заполните NODES в config.sh"
-[ -n "${DOMAIN:-}" ] && [ "$DOMAIN" != "example.com" ] || die "заполните DOMAIN в config.sh"
-[ -n "${CF_TOKEN:-}" ] || die "заполните CF_TOKEN в config.sh"
+if [ ! -f ./.env ]; then
+  die "нет ./.env — скопируйте шаблон: cp .env.example .env"
+fi
+. ./.env
+
+[ -n "${NODES:-}" ] || die "заполните NODES в .env"
+[ -n "${DOMAIN:-}" ] && [ "$DOMAIN" != "example.com" ] || die "заполните DOMAIN в .env"
+[ -n "${CF_TOKEN:-}" ] || die "заполните CF_TOKEN в .env"
 
 SSH_KEY="${SSH_KEY:-/root/.ssh/id_ed25519}"
 ssh_opts=(-o BatchMode=yes -o ConnectTimeout=8 -p "$SSH_PORT" -i "$SSH_KEY")

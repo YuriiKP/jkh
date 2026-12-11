@@ -10,16 +10,19 @@
 
 ```bash
 cd tools/wildcard-cert
-nano config.sh     # DOMAIN, ACME_EMAIL, CF_TOKEN, NODES
+cp .env.example .env    # .env локальный, уже в .gitignore
+nano .env               # DOMAIN, ACME_EMAIL, CF_TOKEN, NODES
 ./setup.sh
 ```
+
+Правки в `.env` не мешают `git pull`: конфиг не в репозитории (в репо только `.env.example`).
 
 Новая нода: вписать в `NODES` и снова `./setup.sh` — пароль (root ноды) спросит только для неё,
 остальные не трогаются. Запускать можно сколько угодно раз.
 
 ## Что делает setup.sh
 
-1. Генерирует SSH-ключ, если его нет (`SSH_KEY` в `config.sh`).
+1. Генерирует SSH-ключ, если его нет (`SSH_KEY` в `.env`).
 2. По каждой ноде проверяет вход по ключу; если не пускает — `ssh-copy-id` (пароль один раз) и проверяет снова. Без терминала (cron) на такой ноде — внятная ошибка.
 3. `issue-cert.sh` — ставит acme.sh (если нет) → TXT в Cloudflare → Let's Encrypt → `fullchain.pem` + `privkey.pem` в `LOCAL_CERT_DIR` → `deploy-cert.sh`.
 4. `deploy-cert.sh` — раскладывает файлы по нодам (атомарно) → `docker restart node`. Ноды с тем же сертом пропускает; `FORCE=1 ./deploy-cert.sh` — разложить принудительно.
@@ -57,6 +60,6 @@ openssl x509 -in fullchain.pem -noout -fingerprint -sha256
 
 ## Важно
 
-- `config.sh` содержит токен Cloudflare — не коммитить.
+- `.env` содержит токен Cloudflare и не коммитится (уже в `.gitignore`).
 - Ключ общий: изъятая нода = ключ, валидный для любого поддомена. План смены домена — заранее.
-- acme.sh в `~/.acme.sh`, токен хранит сам; `config.sh` не удалять — из него пути в деплое.
+- `acme.sh` в `~/.acme.sh`, токен хранит сам; `.env` не удалять — из него пути в деплое.

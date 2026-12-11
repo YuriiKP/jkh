@@ -3,14 +3,19 @@
 # Запускать на выдающем хосте (там же, где останется cron acme.sh).
 set -euo pipefail
 cd "$(dirname "$0")"
-. ./config.sh
+
+if [ ! -f ./.env ]; then
+  echo "нет ./.env — скопируйте шаблон: cp .env.example .env" >&2
+  exit 1
+fi
+. ./.env
 
 if [ -z "${DOMAIN:-}" ] || [ "$DOMAIN" = "example.com" ]; then
-  echo "заполните DOMAIN в config.sh" >&2
+  echo "заполните DOMAIN в .env" >&2
   exit 1
 fi
 if [ -z "${CF_TOKEN:-}" ]; then
-  echo "заполните CF_TOKEN в config.sh (Cloudflare API Token)" >&2
+  echo "заполните CF_TOKEN в .env (Cloudflare API Token)" >&2
   exit 1
 fi
 

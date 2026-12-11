@@ -2,7 +2,12 @@
 # Проверка: на всех нодах лежит тот же серт, что на выдающем хосте.
 set -uo pipefail
 cd "$(dirname "$0")"
-. ./config.sh
+
+if [ ! -f ./.env ]; then
+  echo "нет ./.env — скопируйте шаблон: cp .env.example .env" >&2
+  exit 1
+fi
+. ./.env
 
 serial() { openssl x509 -in "$1" -noout -serial 2>/dev/null | cut -d= -f2; }
 

@@ -3,7 +3,12 @@
 # Вызывается acme.sh после выпуска/продления; можно гонять руками сколько угодно раз.
 set -uo pipefail
 cd "$(dirname "$0")"
-. ./config.sh
+
+if [ ! -f ./.env ]; then
+  echo "нет ./.env — скопируйте шаблон: cp .env.example .env" >&2
+  exit 1
+fi
+. ./.env
 
 CRT="$LOCAL_CERT_DIR/$REMOTE_CERT_FILE"
 KEY="$LOCAL_CERT_DIR/$REMOTE_KEY_FILE"
