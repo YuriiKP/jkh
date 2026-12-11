@@ -27,12 +27,24 @@ nano config.sh     # DOMAIN, ACME_EMAIL, CF_TOKEN, NODES
 
 Дальше cron acme.sh раз в день проверяет срок и за ~30 дней до конца продлевает и заново раздаёт сам.
 
-## Подключить серт
+## Два сертификата — не перепутать
 
-- **node API**: в `.env` ноды `SSL_CERT_FILE=/var/lib/pg-node/certs/fullchain.pem`,
-  `SSL_KEY_FILE=/var/lib/pg-node/certs/privkey.pem` — путь уже примонтирован в контейнер.
-- **Xray**: в панели `certificateFile` / `keyFile` → те же файлы (`tlsSettings.certificates`).
-- Xray без Docker: `RESTART_CMD="systemctl restart xray"`.
+| Что | Где | Кто создаёт |
+|---|---|---|
+| клиенты → Xray (VLESS/Trojan TLS) | `/var/lib/pg-node/certs-wildcard/` | этот скрипт (wildcard LE) |
+| панель ↔ нода (gRPC :62050) | `/var/lib/pg-node/certs/` | self-signed с IP SAN, вручную или `pg-node` |
+
+Серт ноды wildcard'ом не заменить: в LE-серте нет IP SAN, а панель сверяет SAN адреса из поля
+Address. Вручную на ноде:
+
+```bash
+cd /var/lib/pg-node/certs
+openssl req -x509 -newkey rsa:4096 -sha256 -days 3650 -nodes \
+  -keyout privkey.pem -out fullchain.pem \
+  -subj "/CN=pg-node" -addext "subjectAltName=IP:<IP-ноды>"
+chmod 600 privkey.pem
+openssl x509 -in fullchain.pem -noout -fingerprint -sha256
+```
 
 ## Обслуживание
 

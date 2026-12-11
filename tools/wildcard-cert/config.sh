@@ -20,8 +20,9 @@ REMOTE_USER="root"
 SSH_KEY="/root/.ssh/id_ed25519"
 
 # Пути. /var/lib/pg-node уже примонтирован в контейнер node.
-REMOTE_CERT_DIR="/var/lib/pg-node/certs"
-LOCAL_CERT_DIR="/var/lib/pg-node/certs"
+# ВАЖНО: /var/lib/pg-node/certs/ занят сертификатом node API (панель↔нода) — не пересекаемся.
+REMOTE_CERT_DIR="/var/lib/pg-node/certs-wildcard"
+LOCAL_CERT_DIR="/var/lib/pg-node/certs-wildcard"
 REMOTE_CERT_FILE="fullchain.pem"
 REMOTE_KEY_FILE="privkey.pem"
 
