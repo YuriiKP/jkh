@@ -33,7 +33,8 @@ fi
 
 echo "→ выпуск: $DOMAIN и *.$DOMAIN"
 rc=0
-"$ACME" --issue --dns dns_cf --keylength ec-256 -d "$DOMAIN" -d "*.$DOMAIN" || rc=$?
+"$ACME" --issue --dns dns_cf --keylength ec-384 --accountemail "$ACME_EMAIL" \
+  -d "$DOMAIN" -d "*.$DOMAIN" || rc=$?
 # acme.sh возвращает 2, если серт уже есть и продление ещё не пора — это не ошибка.
 if [ "$rc" -ne 0 ] && [ "$rc" -ne 2 ]; then
   echo "ошибка выпуска (код $rc)" >&2
@@ -45,6 +46,6 @@ echo "→ установка в $LOCAL_CERT_DIR и раздача на ноды"
 "$ACME" --install-cert -d "$DOMAIN" --ecc \
   --fullchain-file "$LOCAL_CERT_DIR/$REMOTE_CERT_FILE" \
   --key-file       "$LOCAL_CERT_DIR/$REMOTE_KEY_FILE" \
-  --reloadcmd      "$PWD/deploy-cert.sh"
+  --reloadcmd      "bash '$PWD/deploy-cert.sh'"
 
 echo "✅ готово"

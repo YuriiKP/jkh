@@ -46,9 +46,9 @@ for host in $NODES; do
 done
 
 # 3. Сертификат и раздача (issue-cert.sh в конце сам вызывает deploy-cert.sh)
-./issue-cert.sh
+bash ./issue-cert.sh
 
 # 4. Контроль
-./verify.sh
+bash ./verify.sh
 
 echo "✅ всё готово"
