@@ -68,12 +68,18 @@ if [ "$rc" -ne 0 ] && [ "$rc" -ne 2 ]; then
   echo "ошибка выпуска (код $rc), смотри $log" >&2
   exit "$rc"
 fi
+if [ "$rc" -eq 2 ]; then
+  echo "→ acme.sh: серт ещё свежий, продление не требуется — раскладываю текущий"
+fi
 
 mkdir -p "$LOCAL_CERT_DIR"
 echo "→ установка в $LOCAL_CERT_DIR и раздача на ноды"
-"$ACME" --install-cert -d "$DOMAIN" --ecc \
+if ! "$ACME" --install-cert -d "$DOMAIN" --ecc \
   --fullchain-file "$LOCAL_CERT_DIR/$REMOTE_CERT_FILE" \
   --key-file       "$LOCAL_CERT_DIR/$REMOTE_KEY_FILE" \
-  --reloadcmd      "bash '$PWD/deploy-cert.sh'"
+  --reloadcmd      "bash '$PWD/deploy-cert.sh'"; then
+  echo "✗ acme.sh --install-cert не прошёл — чаще всего это упавший deploy-cert.sh (его вывод выше)" >&2
+  exit 1
+fi
 
 echo "✅ готово"

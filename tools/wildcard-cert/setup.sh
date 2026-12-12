@@ -56,12 +56,14 @@ for host in "${nodes[@]}"; do
     || die "$host: ssh-copy-id не прошёл (пароль/PasswordAuthentication/порт)"
   ssh "${ssh_opts[@]}" "$REMOTE_USER@$host" true 2>/dev/null \
     || die "$host: после ssh-copy-id вход по ключу так и не работает"
+  echo "→ $host: ключ установлен и проверен"
 done
+echo "✅ доступ по ключу есть ко всем ${#nodes[@]} нодам"
 
 # 3. Сертификат и раздача (issue-cert.sh в конце сам вызывает deploy-cert.sh)
-bash ./issue-cert.sh
+bash ./issue-cert.sh || die "issue-cert.sh завершился с ошибкой — причина в выводе выше"
 
 # 4. Контроль
-bash ./verify.sh
+bash ./verify.sh || die "verify.sh: на некоторых нодах серт не совпал с выдающим хостом"
 
 echo "✅ всё готово"
