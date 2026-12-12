@@ -17,7 +17,7 @@ if [ ! -s "$CRT" ] || [ ! -s "$KEY" ]; then
   exit 1
 fi
 if [ -z "${NODES:-}" ]; then
-  echo "не заполнен NODES в config.sh" >&2
+  echo "не заполнен NODES в .env" >&2
   exit 1
 fi
 

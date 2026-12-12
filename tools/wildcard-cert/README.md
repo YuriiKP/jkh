@@ -24,7 +24,7 @@ nano .env               # DOMAIN, ACME_EMAIL, CF_TOKEN, NODES
 
 1. Генерирует SSH-ключ, если его нет (`SSH_KEY` в `.env`).
 2. По каждой ноде проверяет вход по ключу; если не пускает — `ssh-copy-id` (пароль один раз) и проверяет снова. Без терминала (cron) на такой ноде — внятная ошибка.
-3. `issue-cert.sh` — ставит acme.sh (если нет) → TXT в Cloudflare → Let's Encrypt → `fullchain.pem` + `privkey.pem` в `LOCAL_CERT_DIR` → `deploy-cert.sh`.
+3. `issue-cert.sh` — ставит acme.sh (если нет) → TXT в Cloudflare → Let's Encrypt → файлы серта в `LOCAL_CERT_DIR` → `deploy-cert.sh`.
 4. `deploy-cert.sh` — раскладывает файлы по нодам (атомарно) → `docker restart node`. Ноды с тем же сертом пропускает; `FORCE=1 ./deploy-cert.sh` — разложить принудительно.
 5. `verify.sh` — сверяет серийник на всех нодах.
 
@@ -34,8 +34,12 @@ nano .env               # DOMAIN, ACME_EMAIL, CF_TOKEN, NODES
 
 | Что | Где | Кто создаёт |
 |---|---|---|
-| клиенты → Xray (VLESS/Trojan TLS) | `/var/lib/pg-node/certs-wildcard/` | этот скрипт (wildcard LE) |
-| панель ↔ нода (gRPC :62050) | `/var/lib/pg-node/certs/` | self-signed с IP SAN, вручную или `pg-node` |
+| клиенты → Xray (VLESS/Trojan TLS) | `/var/lib/pg-node/certs/fullchain2.pem` + `privkey2.pem` | этот скрипт (wildcard LE) |
+| панель ↔ нода (gRPC :62050) | `/var/lib/pg-node/certs/fullchain.pem` + `privkey.pem` | self-signed с IP SAN, вручную или `pg-node` |
+
+Каталог `/var/lib/pg-node` примонтирован в контейнер node целиком, поэтому файлы видны внутри по тем
+же путям — отдельных mount'ов не нужно. В панели у инбаунда: `certificateFile=/var/lib/pg-node/certs/fullchain2.pem`,
+`keyFile=/var/lib/pg-node/certs/privkey2.pem`.
 
 Серт ноды wildcard'ом не заменить: в LE-серте нет IP SAN, а панель сверяет SAN адреса из поля
 Address. Вручную на ноде:
@@ -61,5 +65,6 @@ openssl x509 -in fullchain.pem -noout -fingerprint -sha256
 ## Важно
 
 - `.env` содержит токен Cloudflare и не коммитится (уже в `.gitignore`).
+- Ключ серта ставится с правами 600 под root. Если Xray в контейнере работает не от root — понадобится 640/644 на `privkey2.pem`.
 - Ключ общий: изъятая нода = ключ, валидный для любого поддомена. План смены домена — заранее.
 - `acme.sh` в `~/.acme.sh`, токен хранит сам; `.env` не удалять — из него пути в деплое.
