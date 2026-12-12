@@ -28,18 +28,44 @@ if [ ! -x "$ACME" ]; then
   curl -fsSL https://get.acme.sh | sh -s email="$ACME_EMAIL"
 fi
 
-mkdir -p "$HOME/.acme.sh/dnsapi"
-install -m 644 "$PWD/dns_timeweb_wait.sh" "$HOME/.acme.sh/dnsapi/dns_timeweb_wait.sh"
-
 "$ACME" --set-default-ca --server letsencrypt >/dev/null
 
-echo "→ выпуск: $DOMAIN и *.$DOMAIN (DNS-01: timeweb)"
-rc=0
-"$ACME" --issue --dns dns_timeweb_wait --keylength ec-384 --accountemail "$ACME_EMAIL" \
-  -d "$DOMAIN" -d "*.$DOMAIN" || rc=$?
-# acme.sh возвращает 2, если серт уже есть и продление ещё не пора — это не ошибка.
+# У Timeweb записи расходятся по NS с задержкой: первая валидация может не пройти.
+# Тогда повторяем выпуск, но с паузой ПОСЛЕ добавления записей (--dnssleep), чтобы они
+# успели разойтись. Обычный случай идёт без паузы.
+log="$HOME/.acme.sh/issue-$DOMAIN.log"
+attempt=1
+rc=1
+while [ "$attempt" -le 3 ]; do
+  case "$attempt" in
+    1) dnsleep="" ;;
+    2) dnsleep="--dnssleep 240" ;;
+    3) dnsleep="--dnssleep 300" ;;
+  esac
+  echo "→ выпуск: $DOMAIN и *.$DOMAIN (попытка $attempt/3)"
+  rc=0
+  # shellcheck disable=SC2086
+  if "$ACME" --issue --dns dns_timeweb $dnsleep --keylength ec-384 \
+      --accountemail "$ACME_EMAIL" -d "$DOMAIN" -d "*.$DOMAIN" 2>&1 | tee "$log"; then
+    rc=0
+  else
+    rc=${PIPESTATUS[0]}
+  fi
+  # 0 — выпущено, 2 — серт уже есть и продление не пора
+  if [ "$rc" -eq 0 ] || [ "$rc" -eq 2 ]; then
+    break
+  fi
+  if grep -qiE 'DNS problem|NXDOMAIN|secondary validation|Invalid status|Error adding TXT record' "$log"; then
+    echo "→ похоже на задержку DNS у Timeweb — повторю с паузой"
+  else
+    echo "→ ошибка не про DNS, повтор не поможет" >&2
+    break
+  fi
+  attempt=$((attempt + 1))
+done
+
 if [ "$rc" -ne 0 ] && [ "$rc" -ne 2 ]; then
-  echo "ошибка выпуска (код $rc)" >&2
+  echo "ошибка выпуска (код $rc), смотри $log" >&2
   exit "$rc"
 fi
 
