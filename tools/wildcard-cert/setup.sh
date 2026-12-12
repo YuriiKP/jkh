@@ -25,84 +25,71 @@ if [ ! -f "$SSH_KEY" ]; then
   ssh-keygen -t ed25519 -N '' -f "$SSH_KEY" -C "wildcard-cert deploy" >/dev/null
 fi
 
-# 2. Доступ на каждую ноду: есть ключ — идём дальше, нет — ssh-copy-id (пароль ноды)
+# 2. Доступ на каждую ноду: есть ключ — идём дальше, нет — ставим ssh-copy-id (пароль ноды)
 # CRLF и перевод строки внутри NODES не должны «съедать» ноды — нормализуем в пробелы.
 NODES_CLEAN=${NODES//$'\r'/}
 read -r -a nodes <<< "${NODES_CLEAN//$'\n'/ }"
 echo "→ нод в NODES: ${#nodes[@]} (${nodes[*]})"
 
-# ssh сам по себе умеет висеть: ConnectTimeout спасает только на этапе TCP, а если TCP открылся и
-# дальше тишина (фильтр/MTU/на порту чужой демон) — сессия живёт минутами. Поэтому жёсткий timeout.
-SSH_TIMEOUT="${SSH_TIMEOUT:-20}"
-ssh_opts=(-o BatchMode=yes -o ConnectTimeout=8 -o ServerAliveInterval=5 -o ServerAliveCountMax=2 \
+# accept-new: незнакомый ключ хоста добавляется в known_hosts сам (как «yes» один раз),
+# изменившийся — по-прежнему отказ, пока мы не сбросим запись явно.
+SSH_TIMEOUT="${SSH_TIMEOUT:-30}"
+ssh_opts=(-o BatchMode=yes -o StrictHostKeyChecking=accept-new
+          -o ConnectTimeout=8 -o ServerAliveInterval=5 -o ServerAliveCountMax=2
           -p "$SSH_PORT" -i "$SSH_KEY")
+
+# Одна попытка входа по ключу. Кладёт результат в SSH_RC и текст ошибки в SSH_ERR.
+ssh_try() {
+  SSH_RC=0
+  SSH_ERR=$(timeout "$SSH_TIMEOUT" ssh "${ssh_opts[@]}" "$REMOTE_USER@$1" true 2>&1) || SSH_RC=$?
+}
 
 failed=()
 n=0
 for host in "${nodes[@]}"; do
   n=$((n + 1))
   echo "[$n/${#nodes[@]}] $host"
-  # CR, кавычка или хвост комментария в .env делают из IP нерезолвимый «хост», и ssh падает молча.
   case "$host" in
     *[!A-Za-z0-9.:_-]*) echo "   ✗ странный host — проверьте .env (кавычки, CRLF, перевод строки)"; failed+=("$host"); continue ;;
   esac
-
-  # 2.1 TCP-проверка — быстрая (5 с) подсказка «сеть или ключ»; решение всё равно за ssh ниже.
-  probe=0
-  if timeout 5 bash -c "exec 3<>/dev/tcp/$host/$SSH_PORT" 2>/dev/null; then
-    probe=1
-    echo "   · TCP $host:$SSH_PORT доступен"
-  else
-    echo "   · TCP $host:$SSH_PORT за 5 с не открылся — проверяю ssh напрямую"
-  fi
-
   if [ "$SSH_PORT" = "22" ]; then known="$host"; else known="[$host]:$SSH_PORT"; fi
-  # ВАЖНО: ssh-keyscan на недоступной ноде возвращает не 0. С `set -e` конструкция
-  # "A || B" умирала молча — ровно на новых нодах, которых нет в known_hosts.
-  if ! ssh-keygen -F "$known" >/dev/null 2>&1; then
-    if timeout 8 ssh-keyscan -T 5 -p "$SSH_PORT" "$host" >> "$HOME/.ssh/known_hosts" 2>/dev/null; then
-      echo "   · ключ хоста добавлен в known_hosts"
-    else
-      echo "   · не получил ключ хоста ($host:$SSH_PORT) — проверяю ssh напрямую"
-    fi
+
+  ssh_try "$host"
+  # «Host key verification failed» — это НЕ про ключ доступа: в known_hosts лежит старая/битая
+  # запись о хосте (обычно после смены IP или оборванного ssh-keyscan). Чистим и пробуем снова.
+  if [ "$SSH_RC" -ne 0 ] && grep -qiE 'host key verification|identification has changed' <<< "$SSH_ERR"; then
+    echo "   ⚠️ запись о хосте в known_hosts не подходит — удаляю её и пробую ещё раз"
+    ssh-keygen -R "$known" >/dev/null 2>&1 || true
+    ssh_try "$host"
   fi
 
-  # 2.2 Вход по ключу. 124 — таймаут, 255 — ssh не пустил (обычный случай для новой ноды).
-  rc=0
-  err=$(timeout "$SSH_TIMEOUT" ssh "${ssh_opts[@]}" "$REMOTE_USER@$host" true 2>&1) || rc=$?
-  if [ "$rc" -eq 0 ]; then
+  if [ "$SSH_RC" -eq 0 ]; then
     echo "→ $host: доступ по ключу есть"
     continue
   fi
-  if [ "$rc" -eq 124 ]; then
-    echo "   ✗ ssh не ответил за ${SSH_TIMEOUT} с"
-    if [ "$probe" -eq 1 ]; then
-      echo "     TCP открывался, а ssh молчит: фильтр по порту/MTU/на 1122 слушает не sshd"
-    else
-      echo "     и TCP не открылся: с этого хоста до ноды нет сети"
-      echo "     (ping не показатель — setup_node.sh гасит ICMP, поэтому живые ноды тоже не пингуются)"
-    fi
+  if [ "$SSH_RC" -eq 124 ]; then
+    echo "   ✗ ssh не ответил за ${SSH_TIMEOUT} с — нода молчит на ${SSH_PORT}/tcp"
     failed+=("$host")
     continue
   fi
-  echo "→ $host: ssh: ${err:-<без вывода>}"
+  echo "→ $host: ssh: ${SSH_ERR:-код $SSH_RC}"
 
   if [ ! -t 0 ]; then
-    echo "   ✗ нет доступа по ключу, а спросить пароль не у кого (нет терминала)"; failed+=("$host"); continue
+    echo "   ✗ нет доступа по ключу, а пароль спросить не у кого (нет терминала)"; failed+=("$host"); continue
   fi
-  echo "→ $host: ключа ещё нет, ставлю (спросит пароль root ноды)"
+  echo "→ $host: ключа нет, ставлю (спросит пароль root ноды)"
+  # ssh-copy-id интерактивный: timeout ему не ставим, иначе убьёт набор пароля.
   rc=0
-  timeout "$SSH_TIMEOUT" ssh-copy-id -i "$SSH_KEY.pub" -o ConnectTimeout=8 \
+  ssh-copy-id -i "$SSH_KEY.pub" -o StrictHostKeyChecking=accept-new -o ConnectTimeout=8 \
     -p "$SSH_PORT" "$REMOTE_USER@$host" || rc=$?
   if [ "$rc" -ne 0 ]; then
-    echo "   ✗ ssh-copy-id не прошёл (код $rc: пароль/PasswordAuthentication/порт/таймаут)"
+    echo "   ✗ ssh-copy-id не прошёл (код $rc: неверный пароль / PasswordAuthentication no / порт)"
     failed+=("$host")
     continue
   fi
-  rc=0
-  err=$(timeout "$SSH_TIMEOUT" ssh "${ssh_opts[@]}" "$REMOTE_USER@$host" true 2>&1) || rc=$?
-  if [ "$rc" -ne 0 ]; then
-    echo "   ✗ после ssh-copy-id вход по ключу так и не работает: ${err:-код $rc}"
+  ssh_try "$host"
+  if [ "$SSH_RC" -ne 0 ]; then
+    echo "   ✗ после установки ключа вход так и не работает: ${SSH_ERR:-код $SSH_RC}"
     failed+=("$host")
     continue
   fi

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Раскладка сертификата на все ноды.
 # Вызывается acme.sh после выпуска/продления; можно гонять руками сколько угодно раз.
-# Про каждую ноду печатается, что именно делается: связь, серийник, копирование, рестарт.
+# Про каждую ноду печатается, что именно делается: серийник, копирование, рестарт.
 set -uo pipefail
 cd "$(dirname "$0")"
 
@@ -29,8 +29,9 @@ install -m 644 "$CRT" "$tmp/$REMOTE_CERT_FILE"
 
 SSH_KEY="${SSH_KEY:-/root/.ssh/id_ed25519}"
 # ConnectTimeout спасает только на TCP; если TCP открылся и дальше тишина — режет timeout.
-SSH_TIMEOUT="${SSH_TIMEOUT:-20}"
-ssh_opts=(-o ConnectTimeout=8 -o BatchMode=yes -o ServerAliveInterval=5 -o ServerAliveCountMax=2 \
+SSH_TIMEOUT="${SSH_TIMEOUT:-30}"
+ssh_opts=(-o ConnectTimeout=8 -o BatchMode=yes -o StrictHostKeyChecking=accept-new
+          -o ServerAliveInterval=5 -o ServerAliveCountMax=2
           -p "$SSH_PORT" -i "$SSH_KEY")
 local_serial=$(openssl x509 -in "$CRT" -noout -serial 2>/dev/null | cut -d= -f2)
 echo "→ выдающий хост: $CRT, serial ${local_serial:-не прочитал}"
@@ -47,35 +48,30 @@ for host in "${nodes[@]}"; do
   case "$host" in
     *[!A-Za-z0-9.:_-]*) echo "   ✗ странный host '$host' — проверьте .env (кавычки/CRLF)"; failed+=("$host"); continue ;;
   esac
+  if [ "$SSH_PORT" = "22" ]; then known="$host"; else known="[$host]:$SSH_PORT"; fi
 
-  # 1. Связь. Явная проверка TCP, чтобы «нет сети» было видно сразу, а не через три ssh-таймаута.
-  if ! timeout 5 bash -c "exec 3<>/dev/tcp/$host/$SSH_PORT" 2>/dev/null; then
-    echo "   ✗ $host:$SSH_PORT не отвечает (5 с) — с этого хоста до ноды нет сети"
-    failed+=("$host")
-    continue
-  fi
-  echo "   · TCP $host:$SSH_PORT доступен"
-
-  # 2. Серийник на ноде. stderr не глотаем: по нему видно, это «ключ не приняли» или «файла нет».
-  # ssh отдаёт 255 только когда не смог сам (сеть/ключ/хост-ключ); код 1 — это уже ответ ноды
-  # (например, openssl не нашёл файл серта) — это не ошибка связи, просто «серта нет».
-  # 124 — сработал timeout: TCP открылся, а ssh молчит.
+  # 1. Серийник на ноде. stderr не глотаем: по нему видно, «ключ не приняли» или «файла нет».
+  # 255 — ssh не смог сам (сеть/ключ/хост-ключ), 124 — сработал timeout,
+  # остальные коды — это уже ответ ноды (например, openssl не нашёл файл серта).
   ssh_rc=0
   timeout "$SSH_TIMEOUT" ssh "${ssh_opts[@]}" "$REMOTE_USER@$host" \
     "openssl x509 -in '$REMOTE_CERT_DIR/$REMOTE_CERT_FILE' -noout -serial" \
     >"$tmp/serial.out" 2>"$tmp/serial.err" || ssh_rc=$?
   remote_serial=$(cut -d= -f2 "$tmp/serial.out" 2>/dev/null | tr -d '[:space:]')
   if [ "$ssh_rc" -eq 124 ]; then
-    echo "   ✗ ssh не ответил за ${SSH_TIMEOUT} с — TCP открыт, а дальше тишина (фильтр/MTU/чужой демон на порту)"
+    echo "   ✗ ssh не ответил за ${SSH_TIMEOUT} с — нода молчит на ${SSH_PORT}/tcp"
     failed+=("$host")
     continue
   fi
   if [ "$ssh_rc" -eq 255 ]; then
     echo "   ✗ ssh не прошёл: $(tr '\n' ' ' < "$tmp/serial.err")"
     case "$(cat "$tmp/serial.err" 2>/dev/null)" in
-      *timed\ out*|*refused*) echo "     похоже, порт закрыт/нет маршрута: timeout 5 bash -c 'exec 3<>/dev/tcp/$host/$SSH_PORT' && echo ok" ;;
-      *"Host key verification"*) echo "     сменился ключ хоста: ssh-keygen -R '[$host]:$SSH_PORT' и повторить" ;;
-      *"Permission denied"*) echo "     нода не приняла ключ: ssh-copy-id -i $SSH_KEY.pub -p $SSH_PORT $REMOTE_USER@$host" ;;
+      *"Host key verification"*|*"IDENTIFICATION HAS CHANGED"*)
+        echo "     в known_hosts старая/битая запись о ноде: ssh-keygen -R '$known' и повторить" ;;
+      *"Permission denied"*)
+        echo "     нода не приняла ключ: ssh-copy-id -i $SSH_KEY.pub -p $SSH_PORT $REMOTE_USER@$host" ;;
+      *timed\ out*|*refused*)
+        echo "     похоже, с этого хоста до ноды нет сети (проверить: timeout 5 bash -c 'exec 3<>/dev/tcp/$host/$SSH_PORT')" ;;
     esac
     failed+=("$host")
     continue
@@ -87,18 +83,18 @@ for host in "${nodes[@]}"; do
     echo "   · серт на ноде: serial $remote_serial"
   fi
 
-  # 3. Уже такой же серт — не копируем и не рестартим. FORCE=1 отключает проверку.
+  # 2. Уже такой же серт — не копируем и не рестартим. FORCE=1 отключает проверку.
   if [ "${FORCE:-0}" != "1" ] && [ -n "$local_serial" ] && [ "$remote_serial" = "$local_serial" ]; then
     echo "   = уже актуально (serial совпал), ничего не делаю"
     skipped=$((skipped + 1))
     continue
   fi
 
-  # 4. Копирование и рестарт. stderr не глушим — причина ошибки будет видна выше.
+  # 3. Копирование и рестарт. stderr не глушим — причина ошибки будет видна выше.
   echo "   → кладу $REMOTE_CERT_FILE + $REMOTE_KEY_FILE в $REMOTE_CERT_DIR, затем: $RESTART_CMD"
   if timeout "$SSH_TIMEOUT" ssh "${ssh_opts[@]}" "$REMOTE_USER@$host" "mkdir -p '$REMOTE_CERT_DIR/.incoming'" \
-    && timeout "$SSH_TIMEOUT" scp -q -o ConnectTimeout=8 -o BatchMode=yes -o ServerAliveInterval=5 \
-         -o ServerAliveCountMax=2 -P "$SSH_PORT" -i "$SSH_KEY" \
+    && timeout "$SSH_TIMEOUT" scp -q -o ConnectTimeout=8 -o BatchMode=yes -o StrictHostKeyChecking=accept-new \
+         -o ServerAliveInterval=5 -o ServerAliveCountMax=2 -P "$SSH_PORT" -i "$SSH_KEY" \
          "$tmp/$REMOTE_KEY_FILE" "$tmp/$REMOTE_CERT_FILE" \
          "$REMOTE_USER@$host:$REMOTE_CERT_DIR/.incoming/" \
     && timeout "$SSH_TIMEOUT" ssh "${ssh_opts[@]}" "$REMOTE_USER@$host" "
