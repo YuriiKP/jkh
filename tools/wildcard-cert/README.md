@@ -1,21 +1,24 @@
 # wildcard-cert — один сертификат на все ноды
 
-Один сертификат `DOMAIN + *.DOMAIN` через acme.sh / Let's Encrypt (DNS-01, Cloudflare),
+Один сертификат `DOMAIN + *.DOMAIN` через acme.sh / Let's Encrypt (DNS-01 через API Timeweb Cloud),
 раздача по нодам и автоматическое продление. Всё запускается одной командой.
 
-Нужно: root на выдающем хосте, `curl`/`openssl`/`ssh`, Cloudflare API Token
-(`Zone:Zone:Read` + `Zone:DNS:Edit`). A-записи не нужны — валидация по TXT.
+Нужно: root на выдающем хосте, `curl`/`openssl`/`ssh`, токен Timeweb Cloud (`TW_Token`).
+A-записи и NS не нужны — валидация по TXT в уже существующей зоне.
 
 ## Запуск
 
 ```bash
 cd tools/wildcard-cert
 cp .env.example .env    # .env локальный, уже в .gitignore
-nano .env               # DOMAIN, ACME_EMAIL, CF_TOKEN, NODES
+nano .env               # DOMAIN, ACME_EMAIL, TW_Token, NODES
 ./setup.sh
 ```
 
 Правки в `.env` не мешают `git pull`: конфиг не в репозитории (в репо только `.env.example`).
+
+Новая нода: вписать в `NODES` и снова `./setup.sh` — пароль (root ноды) спросит только для неё,
+остальные не трогаются. Запускать можно сколько угодно раз.
 
 Если скрипты после клонирования/переноса не запускаются (`Permission denied`) — один раз:
 
@@ -23,14 +26,14 @@ nano .env               # DOMAIN, ACME_EMAIL, CF_TOKEN, NODES
 chmod +x tools/wildcard-cert/*.sh
 ```
 
-Новая нода: вписать в `NODES` и снова `./setup.sh` — пароль (root ноды) спросит только для неё,
-остальные не трогаются. Запускать можно сколько угодно раз.
+`TW_Token` — JWT из панели Timeweb Cloud («Токены API»). acme.sh сам создаёт TXT в зоне; домен и NS
+остаются как есть. Если API не видит домен — acme.sh пишет `invalid domain`.
 
 ## Что делает setup.sh
 
 1. Генерирует SSH-ключ, если его нет (`SSH_KEY` в `.env`).
 2. По каждой ноде проверяет вход по ключу; если не пускает — `ssh-copy-id` (пароль один раз) и проверяет снова. Без терминала (cron) на такой ноде — внятная ошибка.
-3. `issue-cert.sh` — ставит acme.sh (если нет) → TXT в Cloudflare → Let's Encrypt → файлы серта в `LOCAL_CERT_DIR` → `deploy-cert.sh`.
+3. `issue-cert.sh` — ставит acme.sh (если нет) → TXT через API Timeweb Cloud → Let's Encrypt → файлы серта в `LOCAL_CERT_DIR` → `deploy-cert.sh`.
 4. `deploy-cert.sh` — раскладывает файлы по нодам (атомарно) → `docker restart node`. Ноды с тем же сертом пропускает; `FORCE=1 ./deploy-cert.sh` — разложить принудительно.
 5. `verify.sh` — сверяет серийник на всех нодах.
 
@@ -70,7 +73,8 @@ openssl x509 -in fullchain.pem -noout -fingerprint -sha256
 
 ## Важно
 
-- `.env` содержит токен Cloudflare и не коммитится (уже в `.gitignore`).
+- `.env` содержит `TW_Token` и не коммитится (уже в `.gitignore`).
+- Токен Timeweb Cloud даёт доступ ко **всему** аккаунту, а не к одной зоне — хранить только на выдающем хосте и отзывать при утечке.
 - Ключ серта ставится с правами 600 под root. Если Xray в контейнере работает не от root — понадобится 640/644 на `privkey2.pem`.
 - Ключ общий: изъятая нода = ключ, валидный для любого поддомена. План смены домена — заранее.
 - `acme.sh` в `~/.acme.sh`, токен хранит сам; `.env` не удалять — из него пути в деплое.

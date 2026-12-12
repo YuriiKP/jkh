@@ -14,7 +14,7 @@ fi
 
 [ -n "${NODES:-}" ] || die "заполните NODES в .env"
 [ -n "${DOMAIN:-}" ] && [ "$DOMAIN" != "example.com" ] || die "заполните DOMAIN в .env"
-[ -n "${CF_TOKEN:-}" ] || die "заполните CF_TOKEN в .env"
+[ -n "${TW_Token:-}" ] || die "заполните TW_Token в .env (Timeweb Cloud → Токены API)"
 
 SSH_KEY="${SSH_KEY:-/root/.ssh/id_ed25519}"
 ssh_opts=(-o BatchMode=yes -o ConnectTimeout=8 -p "$SSH_PORT" -i "$SSH_KEY")
