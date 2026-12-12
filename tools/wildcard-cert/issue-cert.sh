@@ -28,11 +28,14 @@ if [ ! -x "$ACME" ]; then
   curl -fsSL https://get.acme.sh | sh -s email="$ACME_EMAIL"
 fi
 
+mkdir -p "$HOME/.acme.sh/dnsapi"
+install -m 644 "$PWD/dns_timeweb_wait.sh" "$HOME/.acme.sh/dnsapi/dns_timeweb_wait.sh"
+
 "$ACME" --set-default-ca --server letsencrypt >/dev/null
 
 echo "→ выпуск: $DOMAIN и *.$DOMAIN (DNS-01: timeweb)"
 rc=0
-"$ACME" --issue --dns dns_timeweb --keylength ec-384 --accountemail "$ACME_EMAIL" \
+"$ACME" --issue --dns dns_timeweb_wait --keylength ec-384 --accountemail "$ACME_EMAIL" \
   -d "$DOMAIN" -d "*.$DOMAIN" || rc=$?
 # acme.sh возвращает 2, если серт уже есть и продление ещё не пора — это не ошибка.
 if [ "$rc" -ne 0 ] && [ "$rc" -ne 2 ]; then
