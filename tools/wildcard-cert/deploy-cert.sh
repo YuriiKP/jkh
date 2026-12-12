@@ -28,7 +28,10 @@ install -m 600 "$KEY" "$tmp/$REMOTE_KEY_FILE"
 install -m 644 "$CRT" "$tmp/$REMOTE_CERT_FILE"
 
 SSH_KEY="${SSH_KEY:-/root/.ssh/id_ed25519}"
-ssh_opts=(-o ConnectTimeout=8 -o BatchMode=yes -p "$SSH_PORT" -i "$SSH_KEY")
+# ConnectTimeout спасает только на TCP; если TCP открылся и дальше тишина — режет timeout.
+SSH_TIMEOUT="${SSH_TIMEOUT:-20}"
+ssh_opts=(-o ConnectTimeout=8 -o BatchMode=yes -o ServerAliveInterval=5 -o ServerAliveCountMax=2 \
+          -p "$SSH_PORT" -i "$SSH_KEY")
 local_serial=$(openssl x509 -in "$CRT" -noout -serial 2>/dev/null | cut -d= -f2)
 echo "→ выдающий хост: $CRT, serial ${local_serial:-не прочитал}"
 
@@ -56,11 +59,17 @@ for host in "${nodes[@]}"; do
   # 2. Серийник на ноде. stderr не глотаем: по нему видно, это «ключ не приняли» или «файла нет».
   # ssh отдаёт 255 только когда не смог сам (сеть/ключ/хост-ключ); код 1 — это уже ответ ноды
   # (например, openssl не нашёл файл серта) — это не ошибка связи, просто «серта нет».
-  ssh "${ssh_opts[@]}" "$REMOTE_USER@$host" \
+  # 124 — сработал timeout: TCP открылся, а ssh молчит.
+  ssh_rc=0
+  timeout "$SSH_TIMEOUT" ssh "${ssh_opts[@]}" "$REMOTE_USER@$host" \
     "openssl x509 -in '$REMOTE_CERT_DIR/$REMOTE_CERT_FILE' -noout -serial" \
-    >"$tmp/serial.out" 2>"$tmp/serial.err"
-  ssh_rc=$?
+    >"$tmp/serial.out" 2>"$tmp/serial.err" || ssh_rc=$?
   remote_serial=$(cut -d= -f2 "$tmp/serial.out" 2>/dev/null | tr -d '[:space:]')
+  if [ "$ssh_rc" -eq 124 ]; then
+    echo "   ✗ ssh не ответил за ${SSH_TIMEOUT} с — TCP открыт, а дальше тишина (фильтр/MTU/чужой демон на порту)"
+    failed+=("$host")
+    continue
+  fi
   if [ "$ssh_rc" -eq 255 ]; then
     echo "   ✗ ssh не прошёл: $(tr '\n' ' ' < "$tmp/serial.err")"
     case "$(cat "$tmp/serial.err" 2>/dev/null)" in
@@ -87,11 +96,12 @@ for host in "${nodes[@]}"; do
 
   # 4. Копирование и рестарт. stderr не глушим — причина ошибки будет видна выше.
   echo "   → кладу $REMOTE_CERT_FILE + $REMOTE_KEY_FILE в $REMOTE_CERT_DIR, затем: $RESTART_CMD"
-  if ssh "${ssh_opts[@]}" "$REMOTE_USER@$host" "mkdir -p '$REMOTE_CERT_DIR/.incoming'" \
-    && scp -q -P "$SSH_PORT" -o ConnectTimeout=8 -o BatchMode=yes -i "$SSH_KEY" \
+  if timeout "$SSH_TIMEOUT" ssh "${ssh_opts[@]}" "$REMOTE_USER@$host" "mkdir -p '$REMOTE_CERT_DIR/.incoming'" \
+    && timeout "$SSH_TIMEOUT" scp -q -o ConnectTimeout=8 -o BatchMode=yes -o ServerAliveInterval=5 \
+         -o ServerAliveCountMax=2 -P "$SSH_PORT" -i "$SSH_KEY" \
          "$tmp/$REMOTE_KEY_FILE" "$tmp/$REMOTE_CERT_FILE" \
          "$REMOTE_USER@$host:$REMOTE_CERT_DIR/.incoming/" \
-    && ssh "${ssh_opts[@]}" "$REMOTE_USER@$host" "
+    && timeout "$SSH_TIMEOUT" ssh "${ssh_opts[@]}" "$REMOTE_USER@$host" "
          install -m 600 '$REMOTE_CERT_DIR/.incoming/$REMOTE_KEY_FILE'  '$REMOTE_CERT_DIR/$REMOTE_KEY_FILE' &&
          install -m 644 '$REMOTE_CERT_DIR/.incoming/$REMOTE_CERT_FILE' '$REMOTE_CERT_DIR/$REMOTE_CERT_FILE' &&
          rm -rf '$REMOTE_CERT_DIR/.incoming' &&

@@ -21,7 +21,8 @@ fi
 echo "выдающий хост: $local_serial ($(openssl x509 -in "$CRT" -noout -enddate | cut -d= -f2))"
 rc=0
 for host in $NODES; do
-  remote_serial=$(ssh -o ConnectTimeout=8 -o BatchMode=yes -p "$SSH_PORT" \
+  remote_serial=$(timeout "${SSH_TIMEOUT:-20}" ssh -o ConnectTimeout=8 -o BatchMode=yes \
+    -o ServerAliveInterval=5 -o ServerAliveCountMax=2 -p "$SSH_PORT" \
     -i "${SSH_KEY:-/root/.ssh/id_ed25519}" "$REMOTE_USER@$host" \
     "openssl x509 -in '$REMOTE_CERT_DIR/$REMOTE_CERT_FILE' -noout -serial" 2>/dev/null | cut -d= -f2)
   if [ "$remote_serial" = "$local_serial" ]; then
