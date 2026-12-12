@@ -33,6 +33,11 @@ echo "✅ Порт SSH изменен на 1122. НЕ ЗАКРЫВАЙТЕ те�
 
 # 3. Настройка UFW и безопасное отключение пинга
 echo "🛡️ Настройка UFW и защита от пинга..."
+# На части хостеров ufw не предустановлен — ставим, иначе скрипт упадёт на set -e
+if ! command -v ufw >/dev/null 2>&1; then
+  echo "ℹ️ UFW не найден, устанавливаю..."
+  apt install -y ufw
+fi
 ufw --force enable
 ufw allow 1122/tcp
 ufw allow 443

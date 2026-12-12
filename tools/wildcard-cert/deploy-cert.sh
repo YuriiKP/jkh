@@ -29,7 +29,10 @@ install -m 644 "$CRT" "$tmp/$REMOTE_CERT_FILE"
 ssh_opts=(-o ConnectTimeout=8 -o BatchMode=yes -p "$SSH_PORT" -i "${SSH_KEY:-/root/.ssh/id_ed25519}")
 local_serial=$(openssl x509 -in "$CRT" -noout -serial 2>/dev/null | cut -d= -f2)
 fail=0
-for host in $NODES; do
+NODES_CLEAN=${NODES//$'\r'/}
+read -r -a nodes <<< "${NODES_CLEAN//$'\n'/ }"
+echo "→ нод в NODES: ${#nodes[@]} (${nodes[*]})"
+for host in "${nodes[@]}"; do
   echo "→ $host"
   # Уже такой же серт — не копируем и не рестартим. FORCE=1 отключает проверку.
   if [ "${FORCE:-0}" != "1" ] && [ -n "$local_serial" ]; then

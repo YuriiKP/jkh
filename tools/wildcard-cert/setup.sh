@@ -27,20 +27,33 @@ if [ ! -f "$SSH_KEY" ]; then
 fi
 
 # 2. Доступ на каждую ноду: есть ключ — идём дальше, нет — ssh-copy-id (пароль ноды)
-for host in $NODES; do
+# CRLF и перевод строки внутри NODES не должны «съедать» ноды — нормализуем в пробелы.
+NODES_CLEAN=${NODES//$'\r'/}
+read -r -a nodes <<< "${NODES_CLEAN//$'\n'/ }"
+echo "→ нод в NODES: ${#nodes[@]} (${nodes[*]})"
+n=0
+for host in "${nodes[@]}"; do
+  n=$((n + 1))
+  echo "[$n/${#nodes[@]}] $host"
+  # CR, кавычка или хвост комментария в .env делают из IP нерезолвимый «хост», и ssh падает молча.
+  case "$host" in
+    *[!A-Za-z0-9.:_-]*) die "странный host '$host' — проверьте .env (кавычки, CRLF, перевод строки)" ;;
+  esac
   if [ "$SSH_PORT" = "22" ]; then known="$host"; else known="[$host]:$SSH_PORT"; fi
   ssh-keygen -F "$known" >/dev/null 2>&1 \
-    || ssh-keyscan -p "$SSH_PORT" "$host" >> "$HOME/.ssh/known_hosts" 2>/dev/null
+    || ssh-keyscan -T 5 -p "$SSH_PORT" "$host" >> "$HOME/.ssh/known_hosts" 2>/dev/null
 
-  if ssh "${ssh_opts[@]}" "$REMOTE_USER@$host" true 2>/dev/null; then
+  if err=$(ssh "${ssh_opts[@]}" "$REMOTE_USER@$host" true 2>&1); then
     echo "→ $host: доступ по ключу есть"
     continue
   fi
+  echo "→ $host: ssh: ${err:-<без вывода>}"
   if [ ! -t 0 ]; then
     die "$host: нет доступа по ключу, а спросить пароль не у кого (нет терминала). Запустите ./setup.sh руками."
   fi
   echo "→ $host: ключа ещё нет, ставлю (спросит пароль root ноды)"
-  ssh-copy-id -i "$SSH_KEY.pub" -p "$SSH_PORT" "$REMOTE_USER@$host"
+  ssh-copy-id -i "$SSH_KEY.pub" -o ConnectTimeout=8 -p "$SSH_PORT" "$REMOTE_USER@$host" \
+    || die "$host: ssh-copy-id не прошёл (пароль/PasswordAuthentication/порт)"
   ssh "${ssh_opts[@]}" "$REMOTE_USER@$host" true 2>/dev/null \
     || die "$host: после ssh-copy-id вход по ключу так и не работает"
 done
