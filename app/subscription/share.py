@@ -49,19 +49,17 @@ AUTO_OUTBOUND_PREFIX = "bypass"
 # Пример: AUTO_EXCLUDE_INBOUND_TAGS = {"netherlands-vless", "germany-trojan"}
 AUTO_EXCLUDE_INBOUND_TAGS: set[str] = set()
 
-# Второй автовыбор — только для торрентов.
-TORRENT_BALANCER_TAG = "AutoSelectTorrent"
-TORRENT_REMARKS = "♻️ Торрент"
-TORRENT_OUTBOUND_PREFIX = "torrent"
+# Второй (дополнительный) автовыбор — такой же профиль, как первый,
+# но только по серверам из белого списка ниже.
+SECOND_BALANCER_TAG = "AutoSelect2"
+SECOND_REMARKS = "🇪🇺⚡ Автовыбор 2"
+SECOND_OUTBOUND_PREFIX = "bypass2"
 
-# Белый список: в автовыбор торрентов (♻️) попадают ТОЛЬКО инбаунды с этими тэгами.
-# Остальные в него не попадают (но остаются в обычном автовыборе и в подписке
-# как отдельные серверы). Пустой список = торрентного автовыбора нет совсем.
-# Пример: TORRENT_INCLUDE_INBOUND_TAGS = {"netherlands-vless", "germany-vless"}
-TORRENT_INCLUDE_INBOUND_TAGS: set[str] = {
-    "Молдова VLESS HTTPUPGRADE TLS",
-    "Молдова HYSTERIA HYSTERIA TLS",
-}
+# Белый список: во второй автовыбор попадают ТОЛЬКО инбаунды с этими тэгами.
+# Остальные в него не попадают (но остаются в первом автовыборе и в подписке
+# как отдельные серверы). Пустое множество = второго автовыбора нет совсем.
+# Пример: SECOND_INCLUDE_INBOUND_TAGS = {"netherlands-vless", "germany-vless"}
+SECOND_INCLUDE_INBOUND_TAGS: set[str] = set()
 
 # Transports only the Xray JSON format can express.
 XRAY_ONLY_NETWORKS = frozenset({"xdrive"})
@@ -558,8 +556,8 @@ async def process_inbounds_and_tags(
 
     # Индексы записей conf.config, которые не должны попасть в автовыбор.
     auto_excluded_indexes: list[int] = []
-    # Индексы записей conf.config, которые должны попасть в автовыбор торрентов.
-    torrent_included_indexes: list[int] = []
+    # Индексы записей conf.config, которые должны попасть во второй автовыбор.
+    second_included_indexes: list[int] = []
 
     for host_data in hosts:
         if host_data.network in XRAY_ONLY_NETWORKS and not isinstance(
@@ -613,8 +611,8 @@ async def process_inbounds_and_tags(
             next_index = len(conf.config)
             if inbound_copy.inbound_tag in AUTO_EXCLUDE_INBOUND_TAGS:
                 auto_excluded_indexes.append(next_index)
-            if inbound_copy.inbound_tag in TORRENT_INCLUDE_INBOUND_TAGS:
-                torrent_included_indexes.append(next_index)
+            if inbound_copy.inbound_tag in SECOND_INCLUDE_INBOUND_TAGS:
+                second_included_indexes.append(next_index)
             conf.add(
                 remark=remark,
                 address=formatted_address,
@@ -632,7 +630,7 @@ async def process_inbounds_and_tags(
 
     if isinstance(conf, XrayConfiguration):
         return _render_xray_with_auto(
-            conf, auto_excluded_indexes, torrent_included_indexes
+            conf, auto_excluded_indexes, second_included_indexes
         )
 
     return conf.render()
@@ -641,7 +639,7 @@ async def process_inbounds_and_tags(
 def _render_xray_with_auto(
     conf: XrayConfiguration,
     auto_excluded_indexes: list[int] | None = None,
-    torrent_included_indexes: list[int] | None = None,
+    second_included_indexes: list[int] | None = None,
 ) -> str:
     """Prepend auto server selection configs to the per-server xray configs."""
     per_server_configs = json.loads(conf.render())
@@ -654,27 +652,17 @@ def _render_xray_with_auto(
     if auto_config:
         auto_configs.append(json.loads(auto_config))
 
-    # Отдельный автовыбор (профиль) для торрентов — только из белого списка тэгов.
-    torrent_config = _render_auto_balancer_config(
+    # Второй автовыбор (отдельный профиль) — только серверы из белого списка.
+    # Пустое множество тэгов = профиль не рендерится вообще.
+    second_config = _render_auto_balancer_config(
         conf,
-        included_indexes=torrent_included_indexes,
-        remarks=TORRENT_REMARKS,
-        outbound_prefix=TORRENT_OUTBOUND_PREFIX,
-        balancer_tag=TORRENT_BALANCER_TAG,
-        # В шаблонах встречается правило "bittorrent -> direct/block" в самом начале
-        # routing.rules, поэтому торрентный профиль обязан сработать раньше него.
-        prepend_rules=[
-            {
-                "type": "field",
-                "protocol": ["bittorrent"],
-                "balancerTag": TORRENT_BALANCER_TAG,
-                # Без ruleTag: catch-all в конце получает тэг балансера, а два правила
-                # с одинаковым ruleTag роняют ядро (app/router: duplicate ruleTag).
-            }
-        ],
+        included_indexes=second_included_indexes,
+        remarks=SECOND_REMARKS,
+        outbound_prefix=SECOND_OUTBOUND_PREFIX,
+        balancer_tag=SECOND_BALANCER_TAG,
     )
-    if torrent_config:
-        auto_configs.append(json.loads(torrent_config))
+    if second_config:
+        auto_configs.append(json.loads(second_config))
 
     if not auto_configs:
         return json.dumps(per_server_configs, indent=4)

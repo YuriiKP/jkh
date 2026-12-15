@@ -1,0 +1,28 @@
+# Отдельный SNI-бридж: только Caddy с layer4, без PasarGuard-ноды.
+#
+# Схема:
+#   клиент --TLS+VLESS(SNI=de.example.com)--> этот Caddy :443
+#                                                └─ сырой TCP --> foreign-Xray:443
+#
+# Caddy не терминирует TLS и не знает UUID: он только читает SNI и
+# перекидывает TCP на зарубежный сервер. Сертификаты и Xray — там.
+#
+# Запуск:
+#   docker compose up -d
+#
+# Образ должен быть с github.com/mholt/caddy-l4 — официальный `caddy` не подойдёт.
+# Если возьмёшь образ без CMD (например, ghcr.io/roamer7038/caddy-l4-docker),
+# добавь command: caddy run --config /etc/caddy/Caddyfile
+
+services:
+  caddy:
+    image: ghcr.io/windmill-labs/caddy-l4:latest
+    container_name: caddy-sni
+    restart: always
+    ports:
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+
+# caddy_data/caddy_config не нужны: бридж ничего не выпускает и не хранит.
+# Если позже захочешь терминировать TLS на самом Caddy — добавь их.

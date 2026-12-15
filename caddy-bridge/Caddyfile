@@ -1,0 +1,41 @@
+# SNI-бридж. Один :443, TLS НЕ терминируется — сертификаты и Xray живут
+# на зарубежных бэкендах. Меняешь только домены и IP:443 бэкендов.
+
+{
+	layer4 {
+		:443 {
+			# По умолчанию 3s; для фрагментированного ClientHello мало.
+			matching_timeout 10s
+
+			# ---------- Германия ----------
+			@de tls sni de.example.com
+			route @de {
+				proxy 203.0.113.10:443
+			}
+
+			# ---------- Финляндия ----------
+			@fi tls sni fi.example.com
+			route @fi {
+				proxy 203.0.113.11:443
+			}
+
+			# ---------- Несколько SNI на один бэкенд ----------
+			@nlse tls sni nl.example.com se.example.com
+			route @nlse {
+				proxy 203.0.113.12:443
+			}
+
+			# ---------- Wildcard (как *.svo-boss.fun) ----------
+			# На бэкенде нужен wildcard-сертификат *.svo.example.net.
+			# @wild tls sni *.svo.example.net
+			# route @wild {
+			# 	proxy 203.0.113.13:443
+			# }
+
+			# ---------- Неизвестный SNI ----------
+			route {
+				close
+			}
+		}
+	}
+}
