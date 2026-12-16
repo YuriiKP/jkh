@@ -39,6 +39,7 @@ def user_menu(trial: str, subscription_url: str | None = None):
     builder.button(text=_("btn_buy"), callback_data="buy", style="primary")
     builder.button(text=_("btn_profile"), callback_data="btn_profile")
     builder.button(text=_("btn_referral"), callback_data="referral")
+    builder.button(text=_("btn_free_vpn"), callback_data="free_vpn")
 
     if trial == "true":
         builder.button(text=_("btn_trial_buy"), callback_data="trial_bay", style="primary")
@@ -48,6 +49,7 @@ def user_menu(trial: str, subscription_url: str | None = None):
         rows.append(1)
     rows.append(2)  # баланс + подписка
     rows.append(2)  # профиль + рефералы
+    rows.append(1)  # бесплатный VPN
     if trial == "true":
         rows.append(1)  # пробный период
     builder.adjust(*rows)
@@ -244,9 +246,41 @@ def referral_menu():
     return builder.as_markup()
 
 
+def free_vpn_menu():
+    """Меню «Бесплатный VPN»."""
+    builder = InlineKeyboardBuilder()
+
+    builder.button(
+        text=_("btn_free_vpn_send"),
+        callback_data="free_vpn_send",
+        style="primary",
+    )
+    builder.button(text=_("btn_main_menu"), callback_data="start")
+
+    builder.adjust(1)
+    return builder.as_markup()
+
+
+def free_vpn_send_menu():
+    """Меню в режиме отправки скриншотов."""
+    builder = InlineKeyboardBuilder()
+
+    builder.button(text=_("btn_back"), callback_data="free_vpn")
+    builder.button(text=_("btn_main_menu"), callback_data="start")
+
+    builder.adjust(1)
+    return builder.as_markup()
+
+
 def admin_menu():
     return ReplyKeyboardMarkup(
-        keyboard=[[KeyboardButton(text=_("about_users_bot"))]], resize_keyboard=True
+        keyboard=[
+            [
+                KeyboardButton(text=_("about_users_bot")),
+                KeyboardButton(text=_("admin_check_screens")),
+            ]
+        ],
+        resize_keyboard=True,
     )
 
 
@@ -257,7 +291,10 @@ def main_admin_menu():
                 KeyboardButton(text=_("btn_admins")),
                 KeyboardButton(text=_("about_users_bot")),
             ],
-            [KeyboardButton(text=_("btn_create_deep_link"))],
+            [
+                KeyboardButton(text=_("btn_create_deep_link")),
+                KeyboardButton(text=_("admin_check_screens")),
+            ],
         ],
         resize_keyboard=True,
     )

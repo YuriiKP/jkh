@@ -24,3 +24,9 @@ class StateSubscription(StatesGroup):
     """Ввод своего количества дней подписки."""
 
     custom_days = State()
+
+
+class StateFreeVpn(StatesGroup):
+    """Пользователь присылает скриншоты комментария для «Бесплатный VPN»."""
+
+    screenshots = State()

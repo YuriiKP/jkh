@@ -90,6 +90,20 @@ class PasarguardNotificationEvent(Base):
     received_at = Column(DateTime, server_default=text("CURRENT_TIMESTAMP"))
 
 
+class FreeVpnScreenshot(Base):
+    """Скриншоты комментариев для «Бесплатный VPN» (на модерации)."""
+
+    __tablename__ = "free_vpn_screenshots"
+
+    id = Column(BigInteger, primary_key=True, autoincrement=True)
+    user_id = Column(BigInteger, nullable=False, index=True)
+    file_id = Column(String(255), nullable=False)
+    status = Column(String(16), default="pending", index=True)
+    created_at = Column(DateTime, server_default=text("CURRENT_TIMESTAMP"))
+    reviewed_by = Column(BigInteger, nullable=True)
+    reviewed_at = Column(DateTime, nullable=True)
+
+
 class DB_M:
     # Колонки, которые добавляются к уже существующей таблице `users`
     # при старте бота (MySQL create_all не меняет существующие таблицы).
@@ -436,6 +450,97 @@ class DB_M:
             )
             await session.execute(stmt)
             await session.commit()
+
+    async def add_free_vpn_screenshot(self, user_id, file_id: str) -> int:
+        """Сохраняет скриншот «Бесплатный VPN» со статусом pending."""
+        async with self.async_session() as session:
+            shot = FreeVpnScreenshot(user_id=user_id, file_id=file_id)
+            session.add(shot)
+            await session.commit()
+            return shot.id
+
+    async def get_next_pending_free_vpn_screenshot(self, user_id):
+        """Возвращает самый ранний непроверенный скриншот пользователя."""
+        async with self.async_session() as session:
+            result = await session.execute(
+                select(FreeVpnScreenshot)
+                .where(
+                    FreeVpnScreenshot.user_id == user_id,
+                    FreeVpnScreenshot.status == "pending",
+                )
+                .order_by(FreeVpnScreenshot.created_at.asc(), FreeVpnScreenshot.id.asc())
+                .limit(1)
+            )
+            return result.scalar_one_or_none()
+
+    async def get_free_vpn_screenshot(self, screenshot_id):
+        """Возвращает скриншот по id."""
+        async with self.async_session() as session:
+            result = await session.execute(
+                select(FreeVpnScreenshot).where(FreeVpnScreenshot.id == screenshot_id)
+            )
+            return result.scalar_one_or_none()
+
+    async def set_free_vpn_screenshot_status(
+        self, screenshot_id, status: str, reviewed_by: int
+    ) -> bool:
+        """
+        Атомарно меняет статус скриншота, только если он ещё pending.
+        Возвращает True, если статус изменён.
+        """
+        async with self.async_session() as session:
+            stmt = (
+                update(FreeVpnScreenshot)
+                .where(
+                    FreeVpnScreenshot.id == screenshot_id,
+                    FreeVpnScreenshot.status == "pending",
+                )
+                .values(
+                    status=status,
+                    reviewed_by=reviewed_by,
+                    reviewed_at=datetime.now(),
+                )
+            )
+            result = await session.execute(stmt)
+            await session.commit()
+            return result.rowcount > 0
+
+    async def count_pending_free_vpn_screenshots(self, user_id) -> int:
+        """Количество непроверенных скриншотов пользователя."""
+        async with self.async_session() as session:
+            result = await session.execute(
+                select(func.count(FreeVpnScreenshot.id)).where(
+                    FreeVpnScreenshot.user_id == user_id,
+                    FreeVpnScreenshot.status == "pending",
+                )
+            )
+            return int(result.scalar() or 0)
+
+    async def get_pending_free_vpn_users(self, offset: int = 0, limit: int = 10):
+        """Пользователи с непроверенными скриншотами: [(user_id, count), ...]."""
+        async with self.async_session() as session:
+            result = await session.execute(
+                select(
+                    FreeVpnScreenshot.user_id,
+                    func.count(FreeVpnScreenshot.id),
+                )
+                .where(FreeVpnScreenshot.status == "pending")
+                .group_by(FreeVpnScreenshot.user_id)
+                .order_by(func.min(FreeVpnScreenshot.created_at).asc())
+                .offset(offset)
+                .limit(limit)
+            )
+            return result.all()
+
+    async def count_pending_free_vpn_users(self) -> int:
+        """Количество пользователей с непроверенными скриншотами."""
+        async with self.async_session() as session:
+            result = await session.execute(
+                select(func.count(func.distinct(FreeVpnScreenshot.user_id))).where(
+                    FreeVpnScreenshot.status == "pending"
+                )
+            )
+            return int(result.scalar() or 0)
 
     async def try_spend_balance(self, user_id, kopecks: int) -> bool:
         """

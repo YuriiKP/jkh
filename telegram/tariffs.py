@@ -57,6 +57,10 @@ STARS_PER_RUB: float = _env_float("STARS_PER_RUB", 0.55)
 # от суммы пополнения баланса рефералом (по умолчанию 30%).
 REFERRAL_PERCENT: int = _env_int("REFERRAL_PERCENT", 30)
 
+# Награда за один одобренный скриншот «Бесплатный VPN» (рубли/копейки).
+FREE_VPN_REWARD_RUB: float = _env_float("FREE_VPN_REWARD_RUB", 1.0)
+FREE_VPN_REWARD_KOPECKS: int = int(round(FREE_VPN_REWARD_RUB * 100))
+
 # Префикс payload реферальной диплинк-ссылки (payload = "ref_<user_id>").
 # Подчёркивание исключает коллизию со случайными диплинками подписки
 # (они состоят только из латинских букв в нижнем регистре и цифр).

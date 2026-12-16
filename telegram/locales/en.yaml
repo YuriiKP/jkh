@@ -421,3 +421,95 @@ referral_bonus_notice: |-
 
   Your referral topped up the balance by <b>{amount} ₽</b>.
   You received <b>{bonus} ₽</b> ({percent}%).
+
+# Free VPN (comment screenshots)
+btn_free_vpn: "🎁 Free VPN" # callback_data='free_vpn'
+btn_free_vpn_send: "📸 Send screenshots to bot"
+admin_check_screens: "🖼 Screenshot review"
+btn_check_screens: "🔍 Check screenshots"
+btn_screens_approve: "✅ Approve"
+btn_screens_reject: "❌ Reject"
+btn_page_prev: "◀️ Back"
+btn_page_next: "Next ▶️"
+
+free_vpn_text: |-
+  🎁 <b>Free VPN</b>
+
+  💬 <b>1 comment = 1 ₽ to balance</b>
+
+  🔎 <b>Find a video</b>
+  Find a TikTok video with an ad for any VPN service.
+
+  ✍️ <b>Leave a comment</b>
+  Write a comment under the video mentioning the bot. Tap any option below to copy:
+
+  <code>«I use {bot_username}, it bypasses whitelists, never let me down»</code>
+
+  <code>«Try {bot_username}, it bypasses whitelists, there's a free plan»</code>
+
+  <code>«I recommend {bot_username}, it bypasses whitelists, works flawlessly»</code>
+
+  <code>«{bot_username}, the best bypass, no lag, recommended»</code>
+
+  <code>«I use {bot_username}, the best bypass, high speed, always works»</code>
+
+  <code>«I have {bot_username}, unlimited traffic, there's a free plan»</code>
+
+  <code>«Right now {bot_username} is the best, bypasses jammers and low ping»</code>
+
+  📸 <b>Send screenshots to bot</b>
+  Take a screenshot of your published comment — with the text and the video visible — and send it to the bot chat. You can send several at once, each as a separate message. We review manually, usually within a day; for each approved one — <b>{reward} ₽</b> to balance.
+
+  After you send screenshots, admins will get a notification and review them.
+
+free_vpn_send_text: |-
+  📸 <b>Sending screenshots</b>
+
+  Send the screenshot(s) of your published comment. Several at once is fine — each photo message is a separate screenshot.
+
+  When you're done, press «Main menu».
+
+free_vpn_screenshot_received: "✅ Screenshot received. Send more or press «Main menu»."
+free_vpn_send_only_screenshots: "📸 Please send screenshot(s) as a photo message or press «Main menu»."
+
+free_vpn_admin_notify: |-
+  🖼 <b>New screenshots to review</b>
+
+  User: {name} (ID: {user_id})
+  Pending screenshots: {count}
+
+  Press «Check screenshots» to preview and approve/reject.
+
+free_vpn_screenshot_approved: |-
+  ✅ <b>Screenshot approved!</b>
+
+  <b>{reward} ₽</b> has been added to your balance. Thank you!
+
+free_vpn_screenshot_rejected: |-
+  ❌ Screenshot rejected.
+
+  If you think this is a mistake — contact support @foteleg_b.
+
+screens_list_empty: "🖼 No screenshots to review."
+screens_list_text: |-
+  🖼 <b>Screenshot review</b>
+
+  Users with pending screenshots: <b>{total}</b>
+  Page {page} of {pages}
+
+  Choose a user:
+
+screens_review_empty: "🖼 This user has no screenshots to review."
+screens_review_caption: |-
+  🖼 <b>Screenshot to review</b>
+
+  User: {name} (ID: {user_id})
+  Pending: {remaining}
+
+  Approve and credit {reward} ₽?
+
+screens_approved_label: "✅ Approved"
+screens_rejected_label: "❌ Rejected"
+screens_approved_alert: "Screenshot approved"
+screens_rejected_alert: "Screenshot rejected"
+screens_already_reviewed: "This screenshot has already been reviewed"
