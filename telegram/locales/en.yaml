@@ -441,7 +441,7 @@ free_vpn_text: |-
   Find a TikTok video with an ad for any VPN service.
 
   ✍️ <b>Leave a comment</b>
-  Write a comment under the video mentioning the bot. Tap any option below to copy:
+  Write a comment under the video mentioning the bot — in your own words is fine, just mention the bot. Tap any option below to copy:
 
   <code>«I use {bot_username}, it's stable and works fine»</code>
 
@@ -458,7 +458,9 @@ free_vpn_text: |-
   <code>«{bot_username} is a great option, worth trying»</code>
 
   📸 <b>Send screenshots to bot</b>
-  Take a screenshot of your published comment — with the text and the video visible — and send it to the bot chat. You can send several photos at once (as an album) or one by one. We review manually, usually within a day; for each approved one — <b>{reward} ₽</b> to balance.
+  Take a screenshot of your published comment and send it to the bot chat. You can send several photos at once (as an album) or one by one.
+
+  We review manually, usually within a day; for each approved one — <b>{reward} ₽</b> to balance.
 
   After you send screenshots, admins will get a notification and review them.
 
