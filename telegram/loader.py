@@ -44,8 +44,9 @@ WEB_SERVER_HOST = os.getenv("WEB_SERVER_HOST", "127.0.0.1")
 WEB_SERVER_PORT = int(os.getenv("WEB_SERVER_PORT", "8080"))
 WEBHOOK_SECRET = os.getenv("WEBHOOK_SECRET")
 
-# Debug mode (опционально)
-DEBUG = os.getenv("DEBUG", "false").lower() == "true"
+# Debug mode бота (опционально). Отдельная переменная, чтобы не пересекаться
+# с DEBUG панели Pasarguard.
+BOT_DEBUG = os.getenv("BOT_DEBUG", "false").lower() == "true"
 
 # Pasarguard notifications (опционально)
 # Если переменная не задана/пустая — ручка уведомлений не поднимается, запуск без http-сервера.
@@ -107,8 +108,8 @@ locale = Locales()
 locale_middleware = MyLocalesMiddleware(locale, db_manage)
 dp.update.middleware(locale_middleware)
 
-# Регистрируем middleware для режима отладки
-if DEBUG is True:
+# Регистрируем middleware для режима отладки бота
+if BOT_DEBUG is True:
     debug_middleware = DebugModeMiddleware(db_manage)
     dp.update.middleware(debug_middleware)
 

@@ -78,7 +78,8 @@ class MyLocalesMiddleware(BaseMiddleware):
 class DebugModeMiddleware(BaseMiddleware):
     """
     Middleware для проверки режима отладки.
-    Если DEBUG=True, то доступ к боту имеют только администраторы.
+    Если у бота включён режим отладки (BOT_DEBUG=True), то доступ к боту
+    имеют только администраторы.
     Обычные пользователи получают сообщение о технических работах.
     """
 

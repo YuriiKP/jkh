@@ -86,7 +86,7 @@ async def _process_due_renewals(db_manage, subscription_service, bot, locale) ->
                     "Не удалось уведомить пользователя %s об отключении автопродления: %s",
                     user_id,
                     e,
-            )
+                )
             continue
 
         # Продлеваем на 1 день. При ошибке возвращаем списанные средства
