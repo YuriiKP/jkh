@@ -7,6 +7,7 @@ import qrcode.constants
 from aiogram import F
 from aiogram.fsm.context import FSMContext
 from aiogram.types import BufferedInputFile, CallbackQuery
+from aiogram.utils.keyboard import InlineKeyboardBuilder
 from keyboards import *
 from loader import db_manage, dp, get_full_subscription_url, marzban_client
 from locales import get_text as _
@@ -264,3 +265,17 @@ async def get_qr_code_handler(query: CallbackQuery, state: FSMContext):
     )
 
     await query.answer(_("my_keys_qr_notice"))
+
+
+# Обработчик кнопки "Как подключиться"
+@dp.callback_query(F.data == "how_to_connect")
+async def how_to_connect_handler(query: CallbackQuery, state: FSMContext):
+    await state.clear()
+
+    builder = InlineKeyboardBuilder()
+    builder.button(text=_("btn_back"), callback_data="btn_profile")
+    builder.adjust(1)
+
+    await edit_menu_with_image(
+        event=query, text=_("help_manual_text"), reply_markup=builder.as_markup()
+    )

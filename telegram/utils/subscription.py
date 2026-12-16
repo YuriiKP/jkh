@@ -116,6 +116,29 @@ class SubscriptionService:
     # Подписка
     # ------------------------------------------------------------------
 
+    async def user_exists(self, user_id: int) -> bool:
+        """
+        Проверяет, есть ли у пользователя аккаунт в панели (то есть подписка).
+
+        Возвращает False, если пользователя нет (404) или панель недоступна —
+        тогда автопродлению нечего продлевать, проверку можно повторить позже.
+        """
+        try:
+            await self._client.get_user(str(user_id))
+            return True
+        except MarzbanAPIError as e:
+            if e.status == 404:
+                return False
+            logger.warning(
+                "Не удалось проверить пользователя %s в панели: %s", user_id, e
+            )
+            return False
+        except Exception as e:
+            logger.warning(
+                "Не удалось проверить пользователя %s в панели: %s", user_id, e
+            )
+            return False
+
     async def grant(
         self,
         user_id: int,

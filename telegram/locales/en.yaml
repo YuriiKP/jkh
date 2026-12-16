@@ -10,10 +10,9 @@ about_users_bot: "👥 Users"
 btn_create_deep_link: "🔗 Create subscription deep link"
 
 # User menu buttons
-btn_buy: "💳 Subscription" # callback_data='buy'
+btn_buy: "💳 Buy subscription" # callback_data='buy'
 btn_balance: "💰 Balance" # callback_data='balance'
 btn_profile: "👤 Profile" # callback_data='btn_profile'
-btn_help: "🆘 Help" # callback_data='help'
 btn_back: "👈 Back"
 btn_rules_accept: "✅ Accept rules"
 btn_rules_decline: "❌ Decline rules"
@@ -108,6 +107,12 @@ start_help_message: |-
 start_subscription_link: |-
   🔗 <b>Link for manual subscription:</b> <code>{full_subscription_url}</code>
 
+start_subscription_expired_limited: |-
+  ⚠️ <b>Subscription expired</b>
+
+  You have a limited amount of traffic left.
+  To restore full access — renew your subscription.
+
 trial_days_text: |-
   🔎 <b>Trial period</b>
 
@@ -120,15 +125,6 @@ trial_days_text: |-
   1. Copy the link above
   2. Open the VPN application
   3. Add the subscription via the link
-
-help_text: |-
-  🆘 This section provides:
-
-  Setup: Step-by-step guides for quick launch.
-
-  Troubleshooting: Help if you encounter difficulties with connection.
-
-  For any questions, write to me @foteleg_b, open to communication and suggestions.
 
 help_manual_text: |-
   📖 <b>How to connect to VPN</b>

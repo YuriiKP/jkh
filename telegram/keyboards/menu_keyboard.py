@@ -38,7 +38,6 @@ def user_menu(trial: str, subscription_url: str | None = None):
     builder.button(text=_("btn_balance"), callback_data="balance", style="primary")
     builder.button(text=_("btn_buy"), callback_data="buy", style="primary")
     builder.button(text=_("btn_profile"), callback_data="btn_profile")
-    builder.button(text=_("btn_help"), callback_data="help")
 
     if trial == "true":
         builder.button(text=_("btn_trial_buy"), callback_data="trial_bay", style="primary")
@@ -46,9 +45,10 @@ def user_menu(trial: str, subscription_url: str | None = None):
     rows = []
     if subscription_url:
         rows.append(1)
-    rows.extend((2, 2))
+    rows.append(2)  # баланс + подписка
+    rows.append(1)  # профиль
     if trial == "true":
-        rows.append(1)
+        rows.append(1)  # пробный период
     builder.adjust(*rows)
 
     return builder.as_markup()
@@ -68,15 +68,6 @@ def rules_menu():
         style="danger",
     )
 
-    builder.adjust(1)
-
-    return builder.as_markup()
-
-
-def help_menu():
-    builder = InlineKeyboardBuilder()
-    builder.button(text=_("btn_how_to_connect"), callback_data="how_to_connect")
-    builder.button(text=_("btn_main_menu"), callback_data="start")
     builder.adjust(1)
 
     return builder.as_markup()

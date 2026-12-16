@@ -207,6 +207,15 @@ async def process_start_bot(message: Message | CallbackQuery, user_id: str | int
         else None
     )
 
+    # Подписка истекла, но панель оставила ограниченный трафик (шаблон после
+    # окончания подписки). Показываем это в меню, чтобы пользователь не думал,
+    # что у него обычная активная подписка.
+    expired_limited = (
+        user_marz is not None
+        and (user_marz.data_limit or 0) > 0
+        and (user_marz.used_traffic or 0) < (user_marz.data_limit or 0)
+    )
+
     # Определяем клавиатуру и текст
     if (
         status in ("admin", "main_admin")
@@ -224,6 +233,8 @@ async def process_start_bot(message: Message | CallbackQuery, user_id: str | int
         balance=kopecks_to_rub(balance),
         price=kopecks_to_rub(PRICE_PER_DAY_KOPECKS),
     )
+    if expired_limited:
+        text += "\n\n" + _("start_subscription_expired_limited")
     if subscription_url:
         text += "\n\n" + _(
             "start_subscription_link",

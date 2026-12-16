@@ -10,10 +10,9 @@ about_users_bot: "👥 کاربران"
 btn_create_deep_link: "🔗 ایجاد لینک اشتراک"
 
 # Кнопки пользовательского меню
-btn_buy: "💳 اشتراک" # callback_data='buy'
+btn_buy: "💳 خرید اشتراک" # callback_data='buy'
 btn_balance: "💰 موجودی" # callback_data='balance'
 btn_profile: "👤 پروفایل" # callback_data='btn_profile'
-btn_help: "🆘 راهنما" # callback_data='help'
 btn_back: "👈 بازگشت"
 btn_rules_accept: "✅ قوانین را می‌پذیرم"
 btn_rules_decline: "❌ قوانین را نمی‌پذیرم"
@@ -108,6 +107,12 @@ start_help_message: |-
 start_subscription_link: |-
   🔗 <b>لینک اشتراک دستی:</b> <code>{full_subscription_url}</code>
 
+start_subscription_expired_limited: |-
+  ⚠️ <b>اشتراک منقضی شد</b>
+
+  مقدار محدودی ترافیک برای شما باقی مانده است.
+  برای بازگرداندن دسترسی کامل — اشتراک را تمدید کنید.
+
 trial_days_text: |-
   🔎 <b>دوره آزمایشی</b>
 
@@ -120,15 +125,6 @@ trial_days_text: |-
   ۱. لینک بالا را کپی کنید
   ۲. برنامه VPN را باز کنید
   ۳. اشتراک را از طریق لینک اضافه کنید
-
-help_text: |-
-  🆘 در این بخش موجود است:
-
-  راه‌اندازی: راهنمای گام به گام برای راه‌اندازی سریع.
-
-  رفع مشکل: کمک در صورت بروز مشکل در اتصال.
-
-  برای هرگونه سؤال به من @foteleg_b پیام دهید، برای گفتگو و پیشنهادات باز هستم.
 
 help_manual_text: |-
   📖 <b>نحوه اتصال به VPN</b>

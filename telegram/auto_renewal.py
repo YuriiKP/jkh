@@ -51,6 +51,11 @@ async def _process_due_renewals(db_manage, subscription_service, bot, locale) ->
         if not _is_due(last_auto_renew, now):
             continue
 
+        # Автопродление поддерживает только существующую подписку:
+        # если аккаунта в панели ещё нет — продлевать нечего.
+        if not await subscription_service.user_exists(user_id):
+            continue
+
         # Определяем язык пользователя для уведомлений.
         user_info = await db_manage.get_user_by_id(user_id)
         lang = str(user_info[6]) if user_info else "en"
