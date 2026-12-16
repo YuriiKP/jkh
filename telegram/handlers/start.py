@@ -21,12 +21,21 @@ from loader import (
     subscription_service,
 )
 from locales import get_text as _
-from tariffs import PRICE_PER_DAY_KOPECKS, kopecks_to_rub
+from tariffs import PRICE_PER_DAY_KOPECKS, REFERRAL_DEEP_LINK_PREFIX, kopecks_to_rub
 from utils.marzban_api import MarzbanAPIError
 from utils.subscription import SubscriptionError
 
 from .common import edit_menu_with_image
 from .user.profile import get_marzban_user
+
+
+def _parse_referrer_id(payload: str) -> int | None:
+    """Извлекает id пригласившего из payload вида 'ref_123456789'."""
+    raw = payload[len(REFERRAL_DEEP_LINK_PREFIX):]
+    try:
+        return int(raw)
+    except ValueError:
+        return None
 
 
 # Старт с диплинком
@@ -37,6 +46,13 @@ async def process_start_bot_deep_link(
     await state.clear()
 
     args = command.args
+
+    # 0. Реферальная ссылка: payload вида "ref_<user_id>"
+    if args and args.startswith(REFERRAL_DEEP_LINK_PREFIX):
+        await process_start_bot(
+            message, message.from_user.id, referrer_id=_parse_referrer_id(args)
+        )
+        return
 
     # 1. Проверяем админские диплинки (временные)
     if args and args in deep_links_admin_manage:
@@ -117,7 +133,9 @@ async def inline_process_start_bot(query: CallbackQuery, state: FSMContext):
 
 
 # Функция запуска
-async def process_start_bot(message: Message | CallbackQuery, user_id: str | int):
+async def process_start_bot(
+    message: Message | CallbackQuery, user_id: str | int, referrer_id: int | None = None
+):
     user = await db_manage.get_user_by_id(user_id)
 
     if user is None:
@@ -135,11 +153,16 @@ async def process_start_bot(message: Message | CallbackQuery, user_id: str | int
             from_user.first_name or "",
             from_user.last_name or "",
             language=from_user.language_code or "ru",
+            referrer_id=referrer_id,
         )
 
         await msg_obj.answer(text=_("rules_text"), reply_markup=rules_menu())
 
         return
+
+    # Привязываем реферера, если пользователь уже зарегистрирован и ещё не привязан.
+    if referrer_id is not None:
+        await db_manage.register_referral(user_id, referrer_id)
 
     # Проверяем, принял ли пользователь правила
     if not user[8]:  # rules_accepted находится на 8-й позиции (индекс 8)

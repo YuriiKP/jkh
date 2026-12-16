@@ -53,6 +53,15 @@ MIN_SUBSCRIPTION_DAYS: int = _env_int("MIN_SUBSCRIPTION_DAYS", 1)
 # Сколько звёзд списывается за 1 рубль (оплата через Telegram Stars).
 STARS_PER_RUB: float = _env_float("STARS_PER_RUB", 0.55)
 
+# Процент реферального вознаграждения — сколько пригласивший получает
+# от суммы пополнения баланса рефералом (по умолчанию 30%).
+REFERRAL_PERCENT: int = _env_int("REFERRAL_PERCENT", 30)
+
+# Префикс payload реферальной диплинк-ссылки (payload = "ref_<user_id>").
+# Подчёркивание исключает коллизию со случайными диплинками подписки
+# (они состоят только из латинских букв в нижнем регистре и цифр).
+REFERRAL_DEEP_LINK_PREFIX = "ref_"
+
 # Группа Pasarguard, в которую попадает пользователь после оплаты.
 DEFAULT_GROUP_NAME = os.getenv("DEFAULT_GROUP_NAME", "main")
 

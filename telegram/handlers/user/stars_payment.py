@@ -13,6 +13,7 @@ from loader import db_manage, dp
 from locales import get_text as _
 from tariffs import kopecks_to_rub, stars_for_kopecks, topup_kopecks_from_callback
 from utils.admin_notify import notify_admin_about_purchase
+from utils.referral import credit_referral_bonus
 
 logger = logging.getLogger(__name__)
 
@@ -79,6 +80,7 @@ async def stars_payment_handler(message: Message):
         return
 
     await db_manage.add_balance(user_id, kopecks)
+    await credit_referral_bonus(db_manage, user_id, kopecks)
     balance = await db_manage.get_balance(user_id)
 
     # Фиксируем платёж в БД

@@ -38,6 +38,7 @@ def user_menu(trial: str, subscription_url: str | None = None):
     builder.button(text=_("btn_balance"), callback_data="balance", style="primary")
     builder.button(text=_("btn_buy"), callback_data="buy", style="primary")
     builder.button(text=_("btn_profile"), callback_data="btn_profile")
+    builder.button(text=_("btn_referral"), callback_data="referral")
 
     if trial == "true":
         builder.button(text=_("btn_trial_buy"), callback_data="trial_bay", style="primary")
@@ -46,7 +47,7 @@ def user_menu(trial: str, subscription_url: str | None = None):
     if subscription_url:
         rows.append(1)
     rows.append(2)  # баланс + подписка
-    rows.append(1)  # профиль
+    rows.append(2)  # профиль + рефералы
     if trial == "true":
         rows.append(1)  # пробный период
     builder.adjust(*rows)
@@ -228,6 +229,16 @@ def language_menu():
     builder.button(text=_("btn_lang_en"), callback_data="btn_lang_en")
     builder.button(text=_("btn_lang_fa"), callback_data="btn_lang_fa")
     builder.button(text=_("btn_back"), callback_data="btn_profile")
+
+    builder.adjust(1)
+    return builder.as_markup()
+
+
+def referral_menu():
+    """Меню реферальной системы."""
+    builder = InlineKeyboardBuilder()
+
+    builder.button(text=_("btn_back_to_main"), callback_data="start")
 
     builder.adjust(1)
     return builder.as_markup()

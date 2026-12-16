@@ -40,6 +40,8 @@ class User(Base):
     balance = Column(Integer, default=0)  # баланс в копейках
     auto_renew = Column(Boolean, default=True)  # автопродление (включено по умолчанию)
     last_auto_renew = Column(DateTime, nullable=True)  # время последнего автопродления
+    referrer_id = Column(BigInteger, nullable=True)  # кто пригласил (реферал)
+    referral_earnings = Column(Integer, default=0)  # заработок с рефералов (копейки)
 
 
 class Payment(Base):
@@ -95,6 +97,8 @@ class DB_M:
         "balance": "INTEGER NOT NULL DEFAULT 0",
         "auto_renew": "BOOLEAN NOT NULL DEFAULT TRUE",
         "last_auto_renew": "DATETIME NULL",
+        "referrer_id": "BIGINT NULL",
+        "referral_earnings": "INTEGER NOT NULL DEFAULT 0",
     }
 
     def __init__(self, db_uri):
@@ -167,6 +171,7 @@ class DB_M:
         language="ru",
         trial="true",
         rules_accepted=False,
+        referrer_id=None,
     ):
         async with self.async_session() as session:
             # Проверяем, существует ли пользователь
@@ -185,6 +190,7 @@ class DB_M:
                     rules_accepted=rules_accepted,
                     auto_renew=True,
                     last_auto_renew=datetime.now(),
+                    referrer_id=referrer_id,
                 )
                 session.add(new_user)
                 await session.commit()
@@ -365,6 +371,71 @@ class DB_M:
             await session.execute(stmt)
             await session.commit()
         return await self.get_balance(user_id)
+
+    async def get_referrer_id(self, user_id) -> int | None:
+        """Возвращает id пригласившего пользователя (или None)."""
+        async with self.async_session() as session:
+            result = await session.execute(
+                select(User.referrer_id).where(User.user_id == user_id)
+            )
+            return result.scalar_one_or_none()
+
+    async def count_referrals(self, user_id) -> int:
+        """Возвращает количество приглашённых пользователей."""
+        async with self.async_session() as session:
+            result = await session.execute(
+                select(func.count(User.user_id)).where(User.referrer_id == user_id)
+            )
+            return int(result.scalar() or 0)
+
+    async def get_referral_earnings(self, user_id) -> int:
+        """Возвращает общий заработок с рефералов (копейки)."""
+        async with self.async_session() as session:
+            result = await session.execute(
+                select(User.referral_earnings).where(User.user_id == user_id)
+            )
+            value = result.scalar_one_or_none()
+            return int(value or 0)
+
+    async def register_referral(self, user_id, referrer_id) -> bool:
+        """
+        Привязывает пользователя к пригласившему (идемпотентно, один раз).
+
+        Возвращает True, если привязка выполнена. Отклоняет самоприглашение,
+        повторную привязку и ссылку на несуществующего пригласившего.
+        """
+        if int(user_id) == int(referrer_id):
+            return False
+
+        async with self.async_session() as session:
+            referrer = await session.execute(
+                select(User.user_id).where(User.user_id == referrer_id)
+            )
+            if referrer.scalar_one_or_none() is None:
+                return False
+
+            stmt = (
+                update(User)
+                .where(User.user_id == user_id, User.referrer_id.is_(None))
+                .values(referrer_id=referrer_id)
+            )
+            result = await session.execute(stmt)
+            await session.commit()
+            return result.rowcount > 0
+
+    async def credit_referral(self, user_id, kopecks: int) -> None:
+        """Начисляет реферальное вознаграждение (на баланс и в статистику)."""
+        async with self.async_session() as session:
+            stmt = (
+                update(User)
+                .where(User.user_id == user_id)
+                .values(
+                    balance=User.balance + kopecks,
+                    referral_earnings=User.referral_earnings + kopecks,
+                )
+            )
+            await session.execute(stmt)
+            await session.commit()
 
     async def try_spend_balance(self, user_id, kopecks: int) -> bool:
         """

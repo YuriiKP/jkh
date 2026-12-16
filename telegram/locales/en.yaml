@@ -399,3 +399,25 @@ auto_renew_insufficient: |-
 
   Insufficient funds to renew your subscription.
   Top up your balance and enable auto-renewal again.
+
+# Referral system
+btn_referral: "👥 Referral system" # callback_data='referral'
+
+referral_text: |-
+  👥 <b>Referral system</b>
+
+  Invite friends and get <b>{percent}%</b> of every balance top-up made by your referral! 💸
+
+  📊 <b>Total earned:</b> {earned} ₽
+  👥 <b>People invited:</b> {count}
+
+  🔗 <b>Your referral link:</b>
+  <code>{link}</code>
+
+  <i>Tap the link to copy it and send it to a friend. When your friend tops up the balance — {percent}% of the amount goes to your balance.</i>
+
+referral_bonus_notice: |-
+  🎉 <b>Referral reward!</b>
+
+  Your referral topped up the balance by <b>{amount} ₽</b>.
+  You received <b>{bonus} ₽</b> ({percent}%).
