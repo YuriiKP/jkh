@@ -1,5 +1,7 @@
+import logging
 import random
 import string
+from datetime import datetime
 
 from sqlalchemy import (
     BigInteger,
@@ -10,12 +12,15 @@ from sqlalchemy import (
     String,
     UniqueConstraint,
     func,
+    inspect,
     select,
     text,
     update,
 )
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import declarative_base
+
+logger = logging.getLogger(__name__)
 
 Base = declarative_base()
 
@@ -32,6 +37,9 @@ class User(Base):
     language = Column(String(2), default="ru")
     trial = Column(String(5), default="true")
     rules_accepted = Column(Boolean, default=False)
+    balance = Column(Integer, default=0)  # баланс в копейках
+    auto_renew = Column(Boolean, default=False)  # автопродление
+    last_auto_renew = Column(DateTime, nullable=True)  # время последнего автопродления
 
 
 class Payment(Base):
@@ -81,6 +89,14 @@ class PasarguardNotificationEvent(Base):
 
 
 class DB_M:
+    # Колонки, которые добавляются к уже существующей таблице `users`
+    # при старте бота (MySQL create_all не меняет существующие таблицы).
+    _NEW_USER_COLUMNS: dict[str, str] = {
+        "balance": "INTEGER NOT NULL DEFAULT 0",
+        "auto_renew": "BOOLEAN NOT NULL DEFAULT FALSE",
+        "last_auto_renew": "DATETIME NULL",
+    }
+
     def __init__(self, db_uri):
         if not db_uri:
             raise ValueError(
@@ -97,6 +113,32 @@ class DB_M:
     async def create_tables(self):
         async with self.engine.begin() as conn:
             await conn.run_sync(Base.metadata.create_all)
+        await self._add_missing_columns()
+
+    async def _add_missing_columns(self) -> None:
+        """Добавляет недостающие колонки к существующей таблице users (миграция)."""
+        try:
+            async with self.engine.connect() as conn:
+                existing = await conn.run_sync(
+                    lambda sync_conn: {
+                        c["name"] for c in inspect(sync_conn).get_columns("users")
+                    }
+                )
+        except Exception as e:
+            logger.warning("Не удалось проверить колонки таблицы users: %s", e)
+            return
+
+        for name, ddl in self._NEW_USER_COLUMNS.items():
+            if name in existing:
+                continue
+            try:
+                async with self.engine.begin() as conn:
+                    await conn.execute(
+                        text(f"ALTER TABLE users ADD COLUMN {name} {ddl}")
+                    )
+                logger.info("Добавлена колонка users.%s", name)
+            except Exception as e:
+                logger.warning("Не удалось добавить колонку users.%s: %s", name, e)
 
     async def add_new_user(
         self,
@@ -135,7 +177,9 @@ class DB_M:
             if user is None:
                 return None
 
-            # Возвращаем в формате кортежа для совместимости: (user_id, username, first_name, last_name, reg_time, status_user, language, trial, rules_accepted)
+            # Возвращаем в формате кортежа для совместимости:
+            # (user_id, username, first_name, last_name, reg_time, status_user,
+            #  language, trial, rules_accepted, balance, auto_renew, last_auto_renew)
             return (
                 user.user_id,
                 user.username,
@@ -146,6 +190,9 @@ class DB_M:
                 user.language,
                 user.trial,
                 user.rules_accepted,
+                user.balance,
+                user.auto_renew,
+                user.last_auto_renew,
             )
 
     async def get_status_user(self, user_id):
@@ -277,6 +324,95 @@ class DB_M:
             stmt = update(User).where(User.user_id == user_id).values(**kwargs)
             await session.execute(stmt)
             await session.commit()
+
+    async def get_balance(self, user_id) -> int:
+        """Возвращает баланс пользователя в копейках."""
+        async with self.async_session() as session:
+            result = await session.execute(
+                select(User.balance).where(User.user_id == user_id)
+            )
+            value = result.scalar_one_or_none()
+            return int(value or 0)
+
+    async def add_balance(self, user_id, kopecks: int) -> int:
+        """Пополняет баланс на `kopecks` копеек и возвращает новый баланс."""
+        async with self.async_session() as session:
+            stmt = (
+                update(User)
+                .where(User.user_id == user_id)
+                .values(balance=User.balance + kopecks)
+            )
+            await session.execute(stmt)
+            await session.commit()
+        return await self.get_balance(user_id)
+
+    async def try_spend_balance(self, user_id, kopecks: int) -> bool:
+        """
+        Атомарно списывает `kopecks` копеек, если средств достаточно.
+        Возвращает True, если списание прошло.
+        """
+        async with self.async_session() as session:
+            stmt = (
+                update(User)
+                .where(User.user_id == user_id, User.balance >= kopecks)
+                .values(balance=User.balance - kopecks)
+            )
+            result = await session.execute(stmt)
+            await session.commit()
+            return result.rowcount > 0
+
+    async def get_auto_renew(self, user_id) -> bool:
+        """Возвращает, включено ли автопродление."""
+        async with self.async_session() as session:
+            result = await session.execute(
+                select(User.auto_renew).where(User.user_id == user_id)
+            )
+            value = result.scalar_one_or_none()
+            return bool(value)
+
+    async def set_auto_renew(self, user_id, enabled: bool) -> None:
+        """
+        Включает/выключает автопродление.
+        При включении суточный интервал начинается заново (первое списание через сутки).
+        """
+        async with self.async_session() as session:
+            values: dict = {"auto_renew": enabled}
+            if enabled:
+                values["last_auto_renew"] = datetime.now()
+            stmt = update(User).where(User.user_id == user_id).values(**values)
+            await session.execute(stmt)
+            await session.commit()
+
+    async def try_spend_and_mark(self, user_id, kopecks: int) -> bool:
+        """
+        Атомарно списывает `kopecks` (если средств хватает) и фиксирует время
+        автопродления. Возвращает True, если списание выполнено.
+
+        Списание и отметка времени выполняются одним UPDATE, поэтому даже при
+        повторном запуске цикла списание за сутки не произойдёт дважды.
+        """
+        async with self.async_session() as session:
+            stmt = (
+                update(User)
+                .where(User.user_id == user_id, User.balance >= kopecks)
+                .values(
+                    balance=User.balance - kopecks,
+                    last_auto_renew=datetime.now(),
+                )
+            )
+            result = await session.execute(stmt)
+            await session.commit()
+            return result.rowcount > 0
+
+    async def get_auto_renew_users(self):
+        """Пользователи с включённым автопродлением: (user_id, balance, last_auto_renew)."""
+        async with self.async_session() as session:
+            result = await session.execute(
+                select(User.user_id, User.balance, User.last_auto_renew).where(
+                    User.auto_renew.is_(True)
+                )
+            )
+            return result.all()
 
     async def count_users(self) -> int:
         async with self.async_session() as session:

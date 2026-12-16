@@ -10,7 +10,8 @@ about_users_bot: "👥 Users"
 btn_create_deep_link: "🔗 Create subscription deep link"
 
 # User menu buttons
-btn_buy: "💳 Buy" # callback_data='buy'
+btn_buy: "💳 Subscription" # callback_data='buy'
+btn_balance: "💰 Balance" # callback_data='balance'
 btn_profile: "👤 Profile" # callback_data='btn_profile'
 btn_help: "🆘 Help" # callback_data='help'
 btn_back: "👈 Back"
@@ -30,6 +31,18 @@ btn_pay_with_card: "💳 Russian card"
 btn_pay_with_stars: "⭐️ With Stars"
 btn_pay_with_support: "🛠️ Via support"
 btn_get_qr_code: "🖼 Get QR code" # callback_data='get_qr_code'
+btn_topup_amount: "➕ {rub} ₽"
+btn_topup_custom: "⚙️ Custom amount"
+btn_topup_short: "💰 Top up balance"
+btn_subscription_days: "{label} — {price} ₽"
+btn_subscription_custom: "⚙️ Custom days"
+btn_auto_renew_on: "🔄 Auto-renewal: ON"
+btn_auto_renew_off: "🔄 Auto-renewal: OFF"
+btn_confirm_pay: "✅ Pay from balance"
+duration_7_days: "7 days"
+duration_1_month: "1 month"
+duration_2_months: "2 months"
+duration_3_months: "3 months"
 
 # Help menu buttons
 btn_how_to_connect: "📖 How to connect" # callback_data='how_to_connect'
@@ -48,6 +61,7 @@ profile_text: |-
 
   👤 <b>ID:</b> {user_id}
   🌐 <b>Language:</b> {language}
+  💰 <b>Balance:</b> {balance} ₽
 
   {emoji} <b>Status:</b> {status}
   📊 <b>Traffic usage: {lifetime_used_gb:.2f} GB</b>
@@ -60,6 +74,7 @@ profile_text_no_key: |-
 
   👤 <b>ID:</b> {user_id}
   🌐 <b>Language:</b> {language}
+  💰 <b>Balance:</b> {balance} ₽
 
   ❌ You don't have a ЖКХ key
 
@@ -75,14 +90,20 @@ language_changed_en: "✅ Language changed to English"
 language_changed_fa: "✅ Language changed to Persian"
 
 start_help_message: |-
-  🏢 <b>Management Company «ЖКХ VPN»</b> <i>(Housing Channel Hosting)</i>
+  🏢 <b>ЖКХ VPN</b> — your home VPN
 
-  — We provide <b>high pressure</b> in your digital highways.
-  — Connection of any household devices (iOS, Android, PC).
+  Fast and stable access from any device: iOS, Android, PC.
 
-  <i>Open to suggestions and wishes! If something doesn't work, something isn't working out, or the desired location is missing, write to me @foteleg_b. I'll try to implement everything. I use this VPN myself, so its performance and feedback are important to me.</i>
+  💰 <b>Balance:</b> {balance} ₽
 
-  📢 Channel @jkhvpn
+  📦 <b>Subscription</b> — from <b>{price} ₽/day</b>:
+  • 7 days, 1, 2 or 3 months — or your own term
+  • 🔄 Auto-renewal: {price} ₽ deducted daily, VPN works without interruption
+
+  💳 Top up your balance by card, Stars, or via support.
+
+  📢 Channel: @jkhvpn
+  💬 Questions: @foteleg_b
 
 start_subscription_link: |-
   🔗 <b>Link for manual subscription:</b> <code>{full_subscription_url}</code>
@@ -177,7 +198,7 @@ user_buy_text: |-
   ⚠️ <i>HOUSING CHANNEL HOSTING</i>
 
 payment_method_text: |-
-  <b>Select payment method</b>
+  <b>Choose a top-up method</b>
 
   💳 <b>Russian card</b> – payment via ЮKassa
   ⭐️ <b>With Stars</b> – payment via Telegram Stars
@@ -185,7 +206,7 @@ payment_method_text: |-
 
 support_payment_text: |-
   🛠️ Top-up via support
-  To pay for a subscription, write to @foteleg_b
+  Write to @foteleg_b
 
 rules_text: |-
   🔹 Terms of Use:
@@ -279,10 +300,9 @@ yookassa_payment_instructions: |-
   After successful payment, you will receive a notification in the bot.
   If the notification does not arrive, click "Check payment status".
 payment_already_processed: |-
-  ✅ <b>Payment successfully processed!</b>
+  ✅ <b>Balance topped up!</b>
 
-  Your subscription has been activated.
-  To get connection data, go to "My Keys".
+  Current balance: <b>{balance} ₽</b>
 payment_not_found: |-
   ⏳ <b>Payment not found</b>
 
@@ -311,3 +331,71 @@ bot_under_maintenance_alert: |-
   Please try again later.
 
   We apologize for the inconvenience.
+
+# Balance and subscription
+balance_text: |-
+  💰 <b>Balance</b>
+
+  Current balance: <b>{balance} ₽</b>
+
+  Choose a top-up amount or enter your own.
+
+subscription_text: |-
+  💳 <b>Subscription</b>
+
+  💰 Balance: <b>{balance} ₽</b>
+  💵 Price: <b>{price} ₽/day</b>
+
+  Choose a subscription term:
+
+subscription_confirm_text: |-
+  📦 <b>Confirm purchase</b>
+
+  Term: <b>{days} days</b>
+  Price: <b>{price} ₽</b>
+
+  Pay from balance?
+
+subscription_insufficient: |-
+  ⚠️ <b>Insufficient funds</b>
+
+  You need <b>{price} ₽</b> for a {days}-day subscription.
+  Top up your balance and try again.
+
+subscription_success: |-
+  ✅ <b>Subscription activated!</b>
+
+  Term: <b>{days} days</b>
+  💰 Balance: <b>{balance} ₽</b>
+
+  Connection details are in the «Profile» section.
+
+subscription_error: |-
+  ⚠️ Failed to activate the subscription. Funds were returned to your balance.
+  Contact support @foteleg_b if the problem persists.
+
+subscription_custom_days_text: |-
+  📅 Enter the number of subscription days (integer, minimum {min}):
+
+subscription_invalid_days: |-
+  Please enter an integer number of days (at least {min}).
+
+topup_custom_amount_text: |-
+  💳 Enter the top-up amount in rubles (minimum {min} ₽):
+
+topup_invalid_amount: |-
+  Please enter an amount of at least {min} ₽.
+
+balance_topup_success_stars: |-
+  ✅ <b>Balance topped up!</b>
+
+  Credited: <b>{amount} ₽</b>
+  Current balance: <b>{balance} ₽</b>
+
+auto_renew_enabled_notice: "✅ Auto-renewal enabled"
+auto_renew_disabled_notice: "⏸ Auto-renewal disabled"
+auto_renew_insufficient: |-
+  ⚠️ <b>Auto-renewal disabled</b>
+
+  Insufficient funds to renew your subscription.
+  Top up your balance and enable auto-renewal again.

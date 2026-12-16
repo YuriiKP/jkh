@@ -9,9 +9,9 @@
   иначе у него нет доступа к сервису, хотя он заплатил;
 - логика выдачи/продления одна и та же — не должна дублироваться в хендлерах.
 
-Как добавлять новые группы/тарифы:
+Как добавить новую группу:
 - группа создаётся в панели Pasarguard (или через MarzbanAPIClient.create_group);
-- сам тариф и его группа описываются в telegram/tariffs.py (TARIFFS).
+- имя группы задаётся через DEFAULT_GROUP_NAME в telegram/tariffs.py.
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ from models.user import (
     UserStatusCreate,
     UserStatusModify,
 )
-from tariffs import DEFAULT_GROUP_NAME, get_tariff
+from tariffs import DEFAULT_GROUP_NAME
 
 from utils.marzban_api import MarzbanAPIClient, MarzbanAPIError
 
@@ -77,10 +77,6 @@ class SubscriptionService:
     # Группы
     # ------------------------------------------------------------------
 
-    def group_name_for_tariff(self, tariff_key: str | None) -> str:
-        """Возвращает имя группы для тарифа (или группу по умолчанию)."""
-        return get_tariff(tariff_key).group or self._default_group_name
-
     async def resolve_group_id(self, group_name: str | None = None) -> int:
         """
         Возвращает id группы по имени.
@@ -125,7 +121,6 @@ class SubscriptionService:
         user_id: int,
         *,
         days: int,
-        tariff: str | None = None,
         group_name: str | None = None,
         note: str | None = None,
     ) -> UserResponse:
@@ -133,14 +128,13 @@ class SubscriptionService:
         Выдаёт или продлевает подписку пользователя на `days` дней.
 
         :param days: сколько дней добавить (для нового пользователя — срок подписки).
-        :param tariff: ключ тарифа; по нему определяется группа (если group_name не задан).
-        :param group_name: явное имя группы (приоритетнее tariff).
+        :param group_name: явное имя группы (по умолчанию DEFAULT_GROUP_NAME).
         :param note: заметка для нового пользователя.
         """
         if days <= 0:
             raise SubscriptionError("Количество дней подписки должно быть больше нуля")
 
-        target_group_name = group_name or self.group_name_for_tariff(tariff)
+        target_group_name = group_name or self._default_group_name
         group_id = await self.resolve_group_id(target_group_name)
 
         try:
@@ -182,7 +176,13 @@ class SubscriptionService:
         days: int,
         group_id: int,
     ) -> UserResponse:
-        new_expire = _to_naive_datetime(user.expire) + timedelta(days=days)
+        # Продлеваем от текущего срока, но если подписка уже истекла —
+        # от текущего момента, чтобы пользователь снова получил доступ.
+        base = _to_naive_datetime(user.expire)
+        now = datetime.now()
+        if base < now:
+            base = now
+        new_expire = base + timedelta(days=days)
 
         # Пользователь должен остаться ровно в одной группе — целевой:
         # перезаписываем список групп, а не дополняем его, чтобы исключить

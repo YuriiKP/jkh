@@ -2,6 +2,7 @@ import asyncio
 
 from aiogram.webhook.aiohttp_server import SimpleRequestHandler, setup_application
 from aiohttp import web
+from auto_renewal import auto_renewal_loop
 from handlers import dp
 from loader import (
     BASE_WEBHOOK_URL,
@@ -18,6 +19,7 @@ from loader import (
     dp,
     load_menu_image,
     locale,
+    subscription_service,
     user_template_service,
 )
 from notification_webhook import register_pasarguard_notification_route
@@ -32,6 +34,20 @@ def _join_url(base: str | None, path: str) -> str:
     return f"{base}{path}"
 
 
+_auto_renewal_started = False
+
+
+def _start_auto_renewal() -> asyncio.Task | None:
+    """Запускает фоновый цикл автопродления подписок (только один раз)."""
+    global _auto_renewal_started
+    if _auto_renewal_started:
+        return None
+    _auto_renewal_started = True
+    return asyncio.create_task(
+        auto_renewal_loop(db_manage, subscription_service, bot, locale)
+    )
+
+
 def _build_webhook_app() -> web.Application:
     app = web.Application()
 
@@ -44,6 +60,8 @@ def _build_webhook_app() -> web.Application:
             await load_menu_image()
         except Exception as e:
             print(f"Ошибка загрузки изображения меню: {e}")
+
+        _start_auto_renewal()
 
         if WEBHOOK_PATH:
             await bot.set_webhook(
@@ -108,6 +126,8 @@ async def _run_polling():
         await load_menu_image()
     except Exception as e:
         print(f"Ошибка загрузки изображения меню: {e}")
+
+    _start_auto_renewal()
 
     await dp.start_polling(bot)
     await bot.session.close()

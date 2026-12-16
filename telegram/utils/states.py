@@ -14,7 +14,13 @@ class StateCreateDeepLink(StatesGroup):
     days = State()
 
 
-class StateTariffSelection(StatesGroup):
-    """Состояние для хранения выбранного тарифа при оплате"""
+class StateTopUp(StatesGroup):
+    """Ввод своей суммы пополнения баланса."""
 
-    tariff = State()
+    custom_amount = State()
+
+
+class StateSubscription(StatesGroup):
+    """Ввод своего количества дней подписки."""
+
+    custom_days = State()

@@ -21,6 +21,7 @@ from loader import (
     subscription_service,
 )
 from locales import get_text as _
+from tariffs import PRICE_PER_DAY_KOPECKS, kopecks_to_rub
 from utils.marzban_api import MarzbanAPIError
 from utils.subscription import SubscriptionError
 
@@ -217,7 +218,12 @@ async def process_start_bot(message: Message | CallbackQuery, user_id: str | int
 
         await msg_obj.answer(text=text_admin, reply_markup=keyboard)
 
-    text = _("start_help_message")
+    balance = await db_manage.get_balance(user_id)
+    text = _(
+        "start_help_message",
+        balance=kopecks_to_rub(balance),
+        price=kopecks_to_rub(PRICE_PER_DAY_KOPECKS),
+    )
     if subscription_url:
         text += "\n\n" + _(
             "start_subscription_link",

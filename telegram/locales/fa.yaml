@@ -10,7 +10,8 @@ about_users_bot: "👥 کاربران"
 btn_create_deep_link: "🔗 ایجاد لینک اشتراک"
 
 # Кнопки пользовательского меню
-btn_buy: "💳 خرید" # callback_data='buy'
+btn_buy: "💳 اشتراک" # callback_data='buy'
+btn_balance: "💰 موجودی" # callback_data='balance'
 btn_profile: "👤 پروفایل" # callback_data='btn_profile'
 btn_help: "🆘 راهنما" # callback_data='help'
 btn_back: "👈 بازگشت"
@@ -30,6 +31,18 @@ btn_pay_with_card: "💳 کارت روسیه"
 btn_pay_with_stars: "⭐️ با ستاره‌ها"
 btn_pay_with_support: "🛠️ از طریق پشتیبانی"
 btn_get_qr_code: "🖼 دریافت QR-کد" # callback_data='get_qr_code'
+btn_topup_amount: "➕ {rub} ₽"
+btn_topup_custom: "⚙️ مبلغ دلخواه"
+btn_topup_short: "💰 شارژ موجودی"
+btn_subscription_days: "{label} — {price} ₽"
+btn_subscription_custom: "⚙️ تعداد روز دلخواه"
+btn_auto_renew_on: "🔄 تمدید خودکار: روشن"
+btn_auto_renew_off: "🔄 تمدید خودکار: خاموش"
+btn_confirm_pay: "✅ پرداخت از موجودی"
+duration_7_days: "۷ روز"
+duration_1_month: "۱ ماه"
+duration_2_months: "۲ ماه"
+duration_3_months: "۳ ماه"
 
 # Кнопки меню помощи
 btn_how_to_connect: "📖 نحوه اتصال" # callback_data='how_to_connect'
@@ -48,6 +61,7 @@ profile_text: |-
 
   👤 <b>شناسه:</b> {user_id}
   🌐 <b>زبان:</b> {language}
+  💰 <b>موجودی:</b> {balance} ₽
 
   {emoji} <b>وضعیت:</b> {status}
   📊 <b>مصرف ترافیک: {lifetime_used_gb:.2f} گیگابایت</b>
@@ -60,6 +74,7 @@ profile_text_no_key: |-
 
   👤 <b>شناسه:</b> {user_id}
   🌐 <b>زبان:</b> {language}
+  💰 <b>موجودی:</b> {balance} ₽
 
   ❌ شما کلید ЖКХ ندارید
 
@@ -75,14 +90,20 @@ language_changed_en: "✅ زبان به انگلیسی تغییر یافت"
 language_changed_fa: "✅ زبان به فارسی تغییر یافت"
 
 start_help_message: |-
-  🏢 <b>شرکت مدیریت «ЖКХ ВПН»</b> <i>(کانال مسکونی هاستینگ)</i>
+  🏢 <b>ЖКХ VPN</b> — VPN خانگی شما
 
-  — تأمین <b>فشار بالا</b> در بزرگراه‌های دیجیتال شما.
-  — اتصال هرگونه دستگاه خانگی (iOS, Android, PC).
+  دسترسی سریع و پایدار از هر دستگاهی: iOS، Android، PC.
 
-  <i>من برای پیشنهادات و انتقادات باز هستم! اگر چیزی کار نمی‌کند، مشکلی پیش آمده، یا موقعیت مکانی مورد نظرتان موجود نیست، به من @foteleg_b پیام دهید. سعی می‌کنم همه چیز را پیاده‌سازی کنم. من خودم از این ВПН استفاده می‌کنم، بنابراین عملکرد و بازخورد آن برایم مهم است.</i>
+  💰 <b>موجودی:</b> {balance} ₽
 
-  📢 کانال @jkhvpn
+  📦 <b>اشتراک</b> — از <b>{price} ₽/روز</b>:
+  • ۷ روز، ۱، ۲ یا ۳ ماه — یا مدت دلخواه
+  • 🔄 تمدید خودکار: هر روز {price} ₽ کسر می‌شود و VPN بدون وقفه کار می‌کند
+
+  💳 موجودی را با کارت، ستاره‌ها یا از طریق پشتیبانی شارژ کنید.
+
+  📢 کانال: @jkhvpn
+  💬 سؤالات: @foteleg_b
 
 start_subscription_link: |-
   🔗 <b>لینک اشتراک دستی:</b> <code>{full_subscription_url}</code>
@@ -177,7 +198,7 @@ user_buy_text: |-
   ⚠️ <i>کانال مسکونی هاستینگ</i>
 
 payment_method_text: |-
-  <b>روش پرداخت را انتخاب کنید</b>
+  <b>روش شارژ را انتخاب کنید</b>
 
   💳 <b>کارت روسیه</b> – پرداخت از طریق ЮKassa
   ⭐️ <b>با ستاره‌ها</b> – پرداخت از طریق Telegram Stars
@@ -185,7 +206,7 @@ payment_method_text: |-
 
 support_payment_text: |-
   🛠️ شارژ از طریق پشتیبانی
-  برای پرداخت اشتراک به @foteleg_b پیام دهید
+  به @foteleg_b پیام دهید
 
 rules_text: |-
   🔹 شرایط استفاده:
@@ -279,10 +300,9 @@ yookassa_payment_instructions: |-
   پس از پرداخت موفق، یک اعلان در ربات دریافت خواهید کرد.
   اگر اعلان دریافت نکردید، "بررسی وضعیت پرداخت" را فشار دهید.
 payment_already_processed: |-
-  ✅ <b>پرداخت با موفقیت انجام شد!</b>
+  ✅ <b>موجودی شارژ شد!</b>
 
-  اشتراک شما فعال شد.
-  برای دریافت اطلاعات اتصال به "کلیدهای من" بروید.
+  موجودی فعلی: <b>{balance} ₽</b>
 payment_not_found: |-
   ⏳ <b>پرداخت یافت نشد</b>
 
@@ -311,3 +331,71 @@ bot_under_maintenance_alert: |-
   لطفاً بعداً دوباره تلاش کنید.
 
   از بابت ناراحتی پیش آمده پوزش می‌خواهیم.
+
+# موجودی و اشتراک
+balance_text: |-
+  💰 <b>موجودی</b>
+
+  موجودی فعلی: <b>{balance} ₽</b>
+
+  مبلغ شارژ را انتخاب کنید یا مبلغ دلخواه وارد کنید.
+
+subscription_text: |-
+  💳 <b>اشتراک</b>
+
+  💰 موجودی: <b>{balance} ₽</b>
+  💵 قیمت: <b>{price} ₽/روز</b>
+
+  مدت اشتراک را انتخاب کنید:
+
+subscription_confirm_text: |-
+  📦 <b>تأیید خرید</b>
+
+  مدت: <b>{days} روز</b>
+  قیمت: <b>{price} ₽</b>
+
+  از موجودی پرداخت شود؟
+
+subscription_insufficient: |-
+  ⚠️ <b>موجودی کافی نیست</b>
+
+  برای اشتراک {days} روزه به <b>{price} ₽</b> نیاز دارید.
+  موجودی را شارژ کرده و دوباره تلاش کنید.
+
+subscription_success: |-
+  ✅ <b>اشتراک فعال شد!</b>
+
+  مدت: <b>{days} روز</b>
+  💰 موجودی: <b>{balance} ₽</b>
+
+  اطلاعات اتصال در بخش «پروفایل» موجود است.
+
+subscription_error: |-
+  ⚠️ فعال‌سازی اشتراک ناموفق بود. مبلغ به موجودی بازگردانده شد.
+  اگر مشکل ادامه داشت به @foteleg_b پیام دهید.
+
+subscription_custom_days_text: |-
+  📅 تعداد روزهای اشتراک را وارد کنید (عدد صحیح، حداقل {min}):
+
+subscription_invalid_days: |-
+  لطفاً یک عدد صحیح روز وارد کنید (حداقل {min}).
+
+topup_custom_amount_text: |-
+  💳 مبلغ شارژ را به روبل وارد کنید (حداقل {min} ₽):
+
+topup_invalid_amount: |-
+  لطفاً مبلغی حداقل {min} ₽ وارد کنید.
+
+balance_topup_success_stars: |-
+  ✅ <b>موجودی شارژ شد!</b>
+
+  واریز: <b>{amount} ₽</b>
+  موجودی فعلی: <b>{balance} ₽</b>
+
+auto_renew_enabled_notice: "✅ تمدید خودکار روشن شد"
+auto_renew_disabled_notice: "⏸ تمدید خودکار خاموش شد"
+auto_renew_insufficient: |-
+  ⚠️ <b>تمدید خودکار خاموش شد</b>
+
+  موجودی برای تمدید اشتراک کافی نیست.
+  موجودی را شارژ کرده و تمدید خودکار را دوباره روشن کنید.

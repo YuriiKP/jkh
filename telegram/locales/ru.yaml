@@ -10,7 +10,8 @@ about_users_bot: "👥 Пользователи"
 btn_create_deep_link: "🔗 Создать диплинк подписки"
 
 # Кнопки пользовательского меню
-btn_buy: "💳 Купить" # callback_data='buy'
+btn_buy: "💳 Подписка" # callback_data='buy'
+btn_balance: "💰 Баланс" # callback_data='balance'
 btn_profile: "👤 Профиль" # callback_data='btn_profile'
 btn_help: "🆘 Помощь" # callback_data='help'
 btn_back: "👈 Назад"
@@ -30,6 +31,18 @@ btn_pay_with_card: "💳 Картой РФ"
 btn_pay_with_stars: "⭐️ Звездами"
 btn_pay_with_support: "🛠️ Через поддержку"
 btn_get_qr_code: "🖼 Получить QR-код" # callback_data='get_qr_code'
+btn_topup_amount: "➕ {rub} ₽"
+btn_topup_custom: "⚙️ Своя сумма"
+btn_topup_short: "💰 Пополнить баланс"
+btn_subscription_days: "{label} — {price} ₽"
+btn_subscription_custom: "⚙️ Своё количество дней"
+btn_auto_renew_on: "🔄 Автопродление: ВКЛ"
+btn_auto_renew_off: "🔄 Автопродление: ВЫКЛ"
+btn_confirm_pay: "✅ Оплатить с баланса"
+duration_7_days: "7 дней"
+duration_1_month: "1 месяц"
+duration_2_months: "2 месяца"
+duration_3_months: "3 месяца"
 
 # Кнопки меню помощи
 btn_how_to_connect: "📖 Как подключиться" # callback_data='how_to_connect'
@@ -48,6 +61,7 @@ profile_text: |-
 
   👤 <b>ID:</b> {user_id}
   🌐 <b>Язык:</b> {language}
+  💰 <b>Баланс:</b> {balance} ₽
 
   {emoji} <b>Статус:</b> {status}
   📊 <b>Расход трафика: {lifetime_used_gb:.2f} GB</b>
@@ -60,6 +74,7 @@ profile_text_no_key: |-
 
   👤 <b>ID:</b> {user_id}
   🌐 <b>Язык:</b> {language}
+  💰 <b>Баланс:</b> {balance} ₽
 
   ❌ У вас нет ЖКХ ключа
 
@@ -75,14 +90,20 @@ language_changed_en: "✅ Language changed to English"
 language_changed_fa: "✅ Язык изменен на персидский"
 
 start_help_message: |-
-  🏢 <b>Управляющая компания «ЖКХ ВПН»</b> <i>(Жилищный Канал Хостинга)</i>
+  🏢 <b>ЖКХ ВПН</b> — твой домашний VPN
 
-  — Обеспечиваем <b>высокое давление</b> в ваших цифровых магистралях.
-  — Подключение любых бытовых устройств (iOS, Android, PC).
+  Быстрый и стабильный доступ с любых устройств: iOS, Android, ПК.
 
-  <i>Открыт к предложениям и пожеланиям! Если что-то не работает, что-то не получается, или нет нужной локации, пишите мне @foteleg_b. Постараюсь всё реализовать. Этим ВПН-ом я пользуюсь сам, так-что мне важен его перфоманс и обратная связь.</i>
+  💰 <b>Баланс:</b> {balance} ₽
 
-  📢 Канал @jkhvpn
+  📦 <b>Подписка</b> — от <b>{price} ₽/сутки</b>:
+  • 7 дней, 1, 2 или 3 месяца — или свой срок
+  • 🔄 Автопродление: раз в сутки списывается {price} ₽, VPN работает без перерывов
+
+  💳 Пополняйте баланс картой, звёздами или через поддержку.
+
+  📢 Канал: @jkhvpn
+  💬 По вопросам: @foteleg_b
 
 start_subscription_link: |-
   🔗 <b>Ссылка для ручной подписки:</b> <code>{full_subscription_url}</code>
@@ -177,7 +198,7 @@ user_buy_text: |-
   ⚠️ <i>ЖИЛИЩНЫЙ КАНАЛ ХОСТИНГА</i>
 
 payment_method_text: |-
-  <b>Выберите способ оплаты</b>
+  <b>Выберите способ пополнения</b>
 
   💳 <b>Картой РФ</b> – оплата через ЮKassa
   ⭐️ <b>Звездами</b> – оплата через Telegram Stars
@@ -185,7 +206,7 @@ payment_method_text: |-
 
 support_payment_text: |-
   🛠️ Пополнение через поддержку
-  Для оплаты подписки напишите @foteleg_b
+  Напишите @foteleg_b
 
 rules_text: |-
   🔹 Условия использования:
@@ -279,10 +300,9 @@ yookassa_payment_instructions: |-
   После успешной оплаты вы получите уведомление в боте.
   Если уведомление не пришло, нажмите "Проверить статус оплаты".
 payment_already_processed: |-
-  ✅ <b>Оплата успешно обработана!</b>
+  ✅ <b>Баланс пополнен!</b>
 
-  Ваша подписка активирована.
-  Для получения данных подключения перейдите в "Мои ключи".
+  Текущий баланс: <b>{balance} ₽</b>
 payment_not_found: |-
   ⏳ <b>Оплата не найдена</b>
 
@@ -311,3 +331,71 @@ bot_under_maintenance_alert: |-
   Пожалуйста, попробуйте позже.
 
   Приносим извинения за неудобства.
+
+# Баланс и подписка
+balance_text: |-
+  💰 <b>Баланс</b>
+
+  Текущий баланс: <b>{balance} ₽</b>
+
+  Выберите сумму пополнения или введите свою.
+
+subscription_text: |-
+  💳 <b>Подписка</b>
+
+  💰 Баланс: <b>{balance} ₽</b>
+  💵 Стоимость: <b>{price} ₽/сутки</b>
+
+  Выберите срок подписки:
+
+subscription_confirm_text: |-
+  📦 <b>Подтверждение покупки</b>
+
+  Срок: <b>{days} дн.</b>
+  Стоимость: <b>{price} ₽</b>
+
+  Оплатить с баланса?
+
+subscription_insufficient: |-
+  ⚠️ <b>Недостаточно средств</b>
+
+  Для подписки на {days} дн. нужно <b>{price} ₽</b>.
+  Пополните баланс и повторите покупку.
+
+subscription_success: |-
+  ✅ <b>Подписка активирована!</b>
+
+  Срок: <b>{days} дн.</b>
+  💰 Баланс: <b>{balance} ₽</b>
+
+  Данные для подключения — в разделе «Профиль».
+
+subscription_error: |-
+  ⚠️ Не удалось активировать подписку. Средства возвращены на баланс.
+  Напишите в поддержку @foteleg_b, если проблема повторится.
+
+subscription_custom_days_text: |-
+  📅 Введите количество дней подписки (целое число, минимум {min}):
+
+subscription_invalid_days: |-
+  Пожалуйста, введите целое число дней (не меньше {min}).
+
+topup_custom_amount_text: |-
+  💳 Введите сумму пополнения в рублях (минимум {min} ₽):
+
+topup_invalid_amount: |-
+  Пожалуйста, введите сумму не меньше {min} ₽.
+
+balance_topup_success_stars: |-
+  ✅ <b>Баланс пополнен!</b>
+
+  Зачислено: <b>{amount} ₽</b>
+  Текущий баланс: <b>{balance} ₽</b>
+
+auto_renew_enabled_notice: "✅ Автопродление включено"
+auto_renew_disabled_notice: "⏸ Автопродление отключено"
+auto_renew_insufficient: |-
+  ⚠️ <b>Автопродление отключено</b>
+
+  На балансе недостаточно средств для продления подписки.
+  Пополните баланс и включите автопродление снова.

@@ -1,3 +1,4 @@
+from .balance import dp
 from .help import dp
 from .profile import dp
 from .stars_payment import dp

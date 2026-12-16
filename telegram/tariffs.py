@@ -1,92 +1,106 @@
 """
-Единая настройка тарифов.
+Единая настройка цен и тарифов.
 
-Всё, что относится к тарифам (срок, цены, группа Pasarguard, текст кнопки),
-описано в одном месте — здесь. Добавление нового тарифа обычно сводится
-к одной записи в `TARIFFS` + тексту кнопки в локалях.
+Базовая цена — стоимость одних суток доступа. Все суммы (покупка подписки,
+автопродление) рассчитываются от неё. Деньги храним и считаем в копейках
+(целое число), чтобы дробные рубли (2,5 ₽ = 250 копеек) не теряли точность.
 
-Пример добавления тарифа на 12 месяцев в отдельную группу:
-
-    Tariff(
-        key="twelve_months",
-        title="12 месяцев",
-        days=365,
-        rub=int(os.getenv("PRICE_12M_RUB", "1500")),
-        stars=int(os.getenv("PRICE_12M_STARS", "820")),
-        label_key="btn_buy_twelve_months",
-        group="main",
-    ),
+Готовые суммы пополнения и сроки подписки — варианты для кнопок. Пользователь
+может указать и свою сумму/срок (не ниже минимальных).
 """
 
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
 
-# Группа Pasarguard по умолчанию: в неё попадает пользователь после оплаты,
-# если для тарифа не указана отдельная группа.
+
+def _env_float(name: str, default: float) -> float:
+    """Читает дробную настройку из окружения (пустое значение = default)."""
+    raw = os.getenv(name)
+    if raw is None or raw.strip() == "":
+        return default
+    try:
+        return float(raw)
+    except ValueError:
+        return default
+
+
+def _env_int(name: str, default: int) -> int:
+    """Читает целую настройку из окружения (пустое значение = default)."""
+    raw = os.getenv(name)
+    if raw is None or raw.strip() == "":
+        return default
+    try:
+        return int(raw)
+    except ValueError:
+        return default
+
+
+# Базовая цена: рублей за сутки (может быть дробной).
+PRICE_PER_DAY_RUB: float = _env_float("PRICE_PER_DAY_RUB", 2.5)
+PRICE_PER_DAY_KOPECKS: int = int(round(PRICE_PER_DAY_RUB * 100))
+
+# Готовые суммы пополнения баланса (рубли).
+TOPUP_AMOUNTS_RUB: tuple[int, ...] = (100, 300, 500, 1000)
+# Минимальная сумма пополнения (рубли).
+MIN_TOPUP_RUB: int = _env_int("MIN_TOPUP_RUB", 50)
+
+# Готовые сроки подписки (дни).
+SUBSCRIPTION_DURATIONS_DAYS: tuple[int, ...] = (7, 30, 60, 90)
+# Минимальный срок подписки при вводе своего количества дней.
+MIN_SUBSCRIPTION_DAYS: int = _env_int("MIN_SUBSCRIPTION_DAYS", 1)
+
+# Сколько звёзд списывается за 1 рубль (оплата через Telegram Stars).
+STARS_PER_RUB: float = _env_float("STARS_PER_RUB", 0.55)
+
+# Группа Pasarguard, в которую попадает пользователь после оплаты.
 DEFAULT_GROUP_NAME = os.getenv("DEFAULT_GROUP_NAME", "main")
 
-# Префикс callback_data кнопок выбора тарифа (btn_buy_<key>).
-CALLBACK_PREFIX = "btn_buy_"
+# Префиксы callback_data кнопок.
+TOPUP_CALLBACK_PREFIX = "topup:"
+SUB_DAYS_CALLBACK_PREFIX = "subdays:"
 
 
-@dataclass(frozen=True)
-class Tariff:
-    """Описание одного тарифа."""
-
-    key: str  # идентификатор тарифа (invoice payload / callback_data)
-    title: str  # короткое название для счетов и описаний
-    days: int  # срок подписки в днях
-    rub: int  # цена в рублях (ЮKassa)
-    stars: int  # цена в звёздах (Telegram Stars)
-    label_key: str  # ключ локализации текста кнопки покупки
-    group: str = DEFAULT_GROUP_NAME  # группа Pasarguard для выдачи доступа
-
-    @property
-    def callback(self) -> str:
-        """callback_data кнопки покупки этого тарифа."""
-        return f"{CALLBACK_PREFIX}{self.key}"
+def rub_to_kopecks(rub: float | int) -> int:
+    """Переводит рубли в копейки (целое число)."""
+    return int(round(float(rub) * 100))
 
 
-# Тарифы. Порядок в кортеже = порядок кнопок в меню покупки.
-TARIFFS: tuple[Tariff, ...] = (
-    Tariff(
-        key="one_month",
-        title="1 месяц",
-        days=30,
-        rub=int(os.getenv("PRICE_1M_RUB", "150")),
-        stars=int(os.getenv("PRICE_1M_STARS", "83")),
-        label_key="btn_buy_one_month",
-    ),
-    Tariff(
-        key="three_months",
-        title="3 месяца",
-        days=90,
-        rub=int(os.getenv("PRICE_3M_RUB", "428")),
-        stars=int(os.getenv("PRICE_3M_STARS", "236")),
-        label_key="btn_buy_three_months",
-    ),
-    Tariff(
-        key="six_months",
-        title="6 месяцев",
-        days=180,
-        rub=int(os.getenv("PRICE_6M_RUB", "810")),
-        stars=int(os.getenv("PRICE_6M_STARS", "446")),
-        label_key="btn_buy_six_months",
-    ),
-)
-
-_BY_KEY: dict[str, Tariff] = {tariff.key: tariff for tariff in TARIFFS}
-DEFAULT_TARIFF: Tariff = TARIFFS[0]
+def kopecks_to_rub(kopecks: int) -> str:
+    """Форматирует копейки в строку рублей с двумя знаками (1250 -> '12.50')."""
+    return f"{kopecks / 100:.2f}"
 
 
-def get_tariff(key: str | None) -> Tariff:
-    """Возвращает тариф по ключу (или тариф по умолчанию, если ключ неизвестен)."""
-    return _BY_KEY.get(key or "", DEFAULT_TARIFF)
+def days_price_kopecks(days: int) -> int:
+    """Стоимость подписки на `days` дней в копейках."""
+    return days * PRICE_PER_DAY_KOPECKS
 
 
-def tariff_from_callback(callback_data: str | None) -> Tariff:
-    """Возвращает тариф по callback_data кнопки покупки."""
-    key = (callback_data or "").removeprefix(CALLBACK_PREFIX)
-    return get_tariff(key)
+def stars_for_kopecks(kopecks: int) -> int:
+    """Количество звёзд для оплаты суммы в копейках (минимум 1 звезда)."""
+    rub = kopecks / 100
+    return max(1, int(round(rub * STARS_PER_RUB)))
+
+
+def topup_kopecks_from_callback(callback_data: str) -> int | None:
+    """Извлекает сумму в копейках из callback_data вида 'topup:10000'."""
+    if not callback_data.startswith(TOPUP_CALLBACK_PREFIX):
+        return None
+    raw = callback_data[len(TOPUP_CALLBACK_PREFIX):]
+    try:
+        value = int(raw)
+    except ValueError:
+        return None
+    return value if value > 0 else None
+
+
+def days_from_callback(callback_data: str) -> int | None:
+    """Извлекает число дней из callback_data вида 'subdays:30'."""
+    if not callback_data.startswith(SUB_DAYS_CALLBACK_PREFIX):
+        return None
+    raw = callback_data[len(SUB_DAYS_CALLBACK_PREFIX):]
+    try:
+        value = int(raw)
+    except ValueError:
+        return None
+    return value if value > 0 else None

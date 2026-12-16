@@ -4,30 +4,52 @@ from aiogram.types import (
 )
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from locales import get_text as _
-from tariffs import TARIFFS
+from tariffs import (
+    SUB_DAYS_CALLBACK_PREFIX,
+    SUBSCRIPTION_DURATIONS_DAYS,
+    TOPUP_AMOUNTS_RUB,
+    TOPUP_CALLBACK_PREFIX,
+    days_price_kopecks,
+    kopecks_to_rub,
+    rub_to_kopecks,
+)
+
+# Подписи готовых сроков подписки (ключи локализации).
+_DURATION_LABEL_KEYS = {
+    7: "duration_7_days",
+    30: "duration_1_month",
+    60: "duration_2_months",
+    90: "duration_3_months",
+}
+
+
+def _duration_label(days: int) -> str:
+    key = _DURATION_LABEL_KEYS.get(days)
+    return _(key) if key else str(days)
 
 
 def user_menu(trial: str, subscription_url: str | None = None):
+    """Главное меню пользователя."""
     builder = InlineKeyboardBuilder()
 
     if subscription_url:
         builder.button(text=_("btn_connect"), url=subscription_url, style="primary")
 
-    if trial == "true":
-        builder.button(
-            text=_("btn_trial_buy"), callback_data="trial_bay", style="primary"
-        )
-        builder.button(text=_("btn_buy"), callback_data="buy", style="primary")
-    else:
-        builder.button(text=_("btn_buy"), callback_data="buy", style="primary")
-
+    builder.button(text=_("btn_balance"), callback_data="balance", style="primary")
+    builder.button(text=_("btn_buy"), callback_data="buy", style="primary")
     builder.button(text=_("btn_profile"), callback_data="btn_profile")
     builder.button(text=_("btn_help"), callback_data="help")
 
-    if subscription_url and trial == "true":
-        builder.adjust(1, 1, 2)
-    else:
-        builder.adjust(1, 2)
+    if trial == "true":
+        builder.button(text=_("btn_trial_buy"), callback_data="trial_bay", style="primary")
+
+    rows = []
+    if subscription_url:
+        rows.append(1)
+    rows.extend((2, 2))
+    if trial == "true":
+        rows.append(1)
+    builder.adjust(*rows)
 
     return builder.as_markup()
 
@@ -60,24 +82,80 @@ def help_menu():
     return builder.as_markup()
 
 
-def buy_menu():
+def balance_menu():
+    """Меню пополнения баланса: готовые суммы + своя сумма + назад."""
     builder = InlineKeyboardBuilder()
 
-    for tariff in TARIFFS:
+    for rub in TOPUP_AMOUNTS_RUB:
         builder.button(
-            text=_(tariff.label_key, rub=tariff.rub),
-            callback_data=tariff.callback,
+            text=_("btn_topup_amount", rub=rub),
+            callback_data=f"{TOPUP_CALLBACK_PREFIX}{rub_to_kopecks(rub)}",
             style="primary",
         )
 
-    builder.button(text=_("btn_main_menu"), callback_data="start")
+    builder.button(text=_("btn_topup_custom"), callback_data="topup_custom")
+    builder.button(text=_("btn_back_to_main"), callback_data="start")
+
+    builder.adjust(2, 2, 1, 1)
+
+    return builder.as_markup()
+
+
+def subscription_menu(auto_renew: bool = False):
+    """Меню покупки подписки: готовые сроки + свой срок + автопродление + назад."""
+    builder = InlineKeyboardBuilder()
+
+    for days in SUBSCRIPTION_DURATIONS_DAYS:
+        builder.button(
+            text=_(
+                "btn_subscription_days",
+                label=_duration_label(days),
+                price=kopecks_to_rub(days_price_kopecks(days)),
+            ),
+            callback_data=f"{SUB_DAYS_CALLBACK_PREFIX}{days}",
+            style="primary",
+        )
+
+    builder.button(text=_("btn_subscription_custom"), callback_data="subdays_custom")
+    builder.button(
+        text=_("btn_auto_renew_on") if auto_renew else _("btn_auto_renew_off"),
+        callback_data="toggle_autorenew",
+    )
+    builder.button(text=_("btn_back_to_main"), callback_data="start")
+
+    builder.adjust(1)
+
+    return builder.as_markup()
+
+
+def subscription_confirm_menu():
+    """Меню подтверждения покупки подписки с баланса."""
+    builder = InlineKeyboardBuilder()
+
+    builder.button(
+        text=_("btn_confirm_pay"), callback_data="confirm_subscribe", style="success"
+    )
+    builder.button(text=_("btn_back"), callback_data="buy")
+
+    builder.adjust(1)
+
+    return builder.as_markup()
+
+
+def insufficient_balance_menu():
+    """Меню при нехватке средств на балансе."""
+    builder = InlineKeyboardBuilder()
+
+    builder.button(text=_("btn_topup_short"), callback_data="balance", style="primary")
+    builder.button(text=_("btn_back"), callback_data="buy")
+
     builder.adjust(1)
 
     return builder.as_markup()
 
 
 def user_payment_method_menu():
-    """Меню выбора способа оплаты (ЮKassa, звезды или поддержка)."""
+    """Меню выбора способа оплаты пополнения (ЮKassa, звёзды или поддержка)."""
     builder = InlineKeyboardBuilder()
 
     builder.button(
@@ -91,7 +169,7 @@ def user_payment_method_menu():
         style="primary",
     )
     builder.button(text=_("btn_pay_with_support"), callback_data="btn_pay_with_support")
-    builder.button(text=_("btn_back"), callback_data="buy")
+    builder.button(text=_("btn_back"), callback_data="balance")
 
     builder.adjust(1)
     return builder.as_markup()
@@ -102,6 +180,16 @@ def user_btn_main_menu():
     builder = InlineKeyboardBuilder()
 
     builder.button(text=_("btn_main_menu"), callback_data="start")
+
+    builder.adjust(1)
+    return builder.as_markup()
+
+
+def back_menu(callback_data: str = "balance"):
+    """Меню с одной кнопкой отмены (возврат на заданный экран)."""
+    builder = InlineKeyboardBuilder()
+
+    builder.button(text=_("btn_cancel"), callback_data=callback_data)
 
     builder.adjust(1)
     return builder.as_markup()

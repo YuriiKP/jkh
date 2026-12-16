@@ -12,6 +12,7 @@ from loader import db_manage, dp, get_full_subscription_url, marzban_client
 from locales import get_text as _
 from locales import update_lang
 from models.user import UserResponse
+from tariffs import kopecks_to_rub
 from utils.marzban_api import MarzbanAPIError
 
 from ..common import edit_menu_with_image
@@ -96,8 +97,15 @@ async def build_profile_text(
     if user_marz is None:
         user_marz = await get_marzban_user(user_id)
 
+    balance = kopecks_to_rub(await db_manage.get_balance(user_id))
+
     if user_marz is None:
-        return _("profile_text_no_key", user_id=user_id, language=language)
+        return _(
+            "profile_text_no_key",
+            user_id=user_id,
+            language=language,
+            balance=balance,
+        )
 
     # Экранируем URL перед вставкой в <code>-блок шаблона
     # (Telegram показывает кнопку «Копировать» при нажатии на код)
@@ -114,6 +122,7 @@ async def build_profile_text(
         lifetime_used_gb=user_marz.lifetime_used_traffic / (1024**3),
         expire_text=_expire_text(user_marz.expire),
         full_subscription_url=full_subscription_url,
+        balance=balance,
     )
 
 

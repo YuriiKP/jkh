@@ -6,13 +6,11 @@ from typing import Optional
 
 from aiogram import Bot
 from aiohttp import web
-from loader import db_manage, subscription_service, yookassa_client
+from loader import db_manage, yookassa_client
 from models.yookassa import YooKassaPayment, YooKassaWebhook
 from pydantic import ValidationError
-from tariffs import get_tariff
+from tariffs import kopecks_to_rub
 from utils.admin_notify import notify_admin_about_purchase
-from utils.marzban_api import MarzbanAPIError
-from utils.subscription import SubscriptionError
 
 logger = logging.getLogger(__name__)
 
@@ -231,7 +229,7 @@ async def _payment_already_processed(user_id: int, payment_id: str) -> bool:
 
 async def _process_successful_payment(payment: YooKassaPayment, bot: Bot) -> bool:
     """
-    Обрабатывает успешный платеж.
+    Обрабатывает успешный платёж пополнения баланса.
 
     Args:
         payment: Данные платежа от ЮKassa
@@ -249,8 +247,8 @@ async def _process_successful_payment(payment: YooKassaPayment, bot: Bot) -> boo
         metadata_dict = payment.metadata
 
         # Идемпотентность: один и тот же платёж может прийти повторно
-        # (ЮKassa ретраит вебхук, если не получила 200). Подписку второй раз
-        # не выдаём, иначе пользователь получит двойной срок.
+        # (ЮKassa ретраит вебхук, если не получила 200). Баланс второй раз
+        # не пополняем.
         if await _payment_already_processed(user_id, payment.id):
             logger.info(f"Payment {payment.id} already processed — skipping")
             return True
@@ -279,44 +277,34 @@ async def _process_successful_payment(payment: YooKassaPayment, bot: Bot) -> boo
             logger.error(f"Invalid amount value: {amount}")
             return False
 
-        # Определяем тариф из метаданных (неизвестный тариф -> тариф по умолчанию)
-        tariff_key = (
-            metadata_dict.get("tariff") if isinstance(metadata_dict, dict) else None
+        # Сумма пополнения берётся из метаданных платежа (копейки). Если её нет —
+        # откатываемся на сумму платежа (рубли -> копейки).
+        amount_kopecks_raw = (
+            metadata_dict.get("amount_kopecks")
+            if isinstance(metadata_dict, dict)
+            else None
         )
-        tariff = get_tariff(tariff_key)
-        days = tariff.days
-        logger.info(f"Tariff: {tariff.key}, days: {days}")
-
-        # Если есть не активированный пробный период, отменяем его
-        user_tg = await db_manage.get_user_by_id(user_id)
-        if user_tg and user_tg[7] == "true":  # trial field
-            await db_manage.update_user(user_id, trial="false")
-
-        # Выдаём или продлеваем доступ. Сервис гарантирует, что пользователь
-        # окажется в нужной группе Pasarguard (по умолчанию "main") и получит
-        # активную подписку, иначе у оплатившего не будет доступа к сервису.
         try:
-            await subscription_service.grant(
-                user_id=user_id,
-                days=days,
-                tariff=tariff.key,
-                note=f"User {user_id}",
-            )
-        except SubscriptionError as e:
-            logger.error(f"Не удалось выдать подписку пользователю {user_id}: {e}")
+            amount_kopecks = int(amount_kopecks_raw)
+        except (ValueError, TypeError):
+            amount_kopecks = int(round(amount_value * 100))
+
+        if amount_kopecks <= 0:
+            logger.error(f"Invalid topup amount for payment {payment.id}")
             return False
-        except MarzbanAPIError as e:
-            logger.error(f"Marzban API error: {e.message}")
-            return False
+
+        # Пополняем баланс пользователя
+        await db_manage.add_balance(user_id, amount_kopecks)
+        balance = await db_manage.get_balance(user_id)
 
         # Сохраняем информацию о платеже в базе данных
-        amount_in_kopecks = int(amount_value * 100)
+        amount_in_kopecks = amount_kopecks
 
         await db_manage.add_payment(
             user_id=user_id,
             amount=amount_in_kopecks,
             currency=currency,
-            payload=tariff_key,
+            payload="balance_topup",
             telegram_payment_charge_id="",
             provider_payment_charge_id=payment.id,
             status="completed",
@@ -326,16 +314,20 @@ async def _process_successful_payment(payment: YooKassaPayment, bot: Bot) -> boo
         try:
             await bot.send_message(
                 chat_id=user_id,
-                text=f"✅ Оплата прошла успешно! Ваша подписка обновлена на {days} дней. 🚀",
+                text=(
+                    f"✅ Баланс пополнен на {kopecks_to_rub(amount_kopecks)} ₽.\n\n"
+                    f"Текущий баланс: {kopecks_to_rub(balance)} ₽"
+                ),
             )
             logger.info(f"Success notification sent to user {user_id}")
         except Exception as e:
             logger.error(f"Failed to send notification to user {user_id}: {e}")
 
         # Уведомляем главного админа о покупке
+        user_tg = await db_manage.get_user_by_id(user_id)
         await notify_admin_about_purchase(
             user_id=user_id,
-            product=f"«{tariff.title}»",
+            product=f"Пополнение баланса на {kopecks_to_rub(amount_kopecks)} ₽ (карта)",
             first_name=user_tg[2] if user_tg else None,
             username=user_tg[1] if user_tg else None,
         )
