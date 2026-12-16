@@ -11,7 +11,7 @@ btn_create_deep_link: "🔗 Create subscription deep link"
 
 # User menu buttons
 btn_buy: "💳 Buy subscription" # callback_data='buy'
-btn_balance: "💰 Balance" # callback_data='balance'
+btn_balance: "💰 Top up balance" # callback_data='balance'
 btn_profile: "👤 Profile" # callback_data='btn_profile'
 btn_back: "👈 Back"
 btn_rules_accept: "✅ Accept rules"
@@ -61,6 +61,7 @@ profile_text: |-
   👤 <b>ID:</b> {user_id}
   🌐 <b>Language:</b> {language}
   💰 <b>Balance:</b> {balance} ₽
+  🔄 <b>Auto-renewal:</b> {auto_renew_status}
 
   {emoji} <b>Status:</b> {status}
   📊 <b>Traffic usage: {lifetime_used_gb:.2f} GB</b>
@@ -74,6 +75,7 @@ profile_text_no_key: |-
   👤 <b>ID:</b> {user_id}
   🌐 <b>Language:</b> {language}
   💰 <b>Balance:</b> {balance} ₽
+  🔄 <b>Auto-renewal:</b> {auto_renew_status}
 
   ❌ You don't have a ЖКХ key
 
@@ -89,7 +91,7 @@ language_changed_en: "✅ Language changed to English"
 language_changed_fa: "✅ Language changed to Persian"
 
 start_help_message: |-
-  🏢 <b>ЖКХ VPN</b> — your home VPN
+  🏢 <b>JKH VPN</b> — your home VPN
 
   Fast and stable access from any device: iOS, Android, PC.
 
@@ -388,6 +390,8 @@ balance_topup_success_stars: |-
   Credited: <b>{amount} ₽</b>
   Current balance: <b>{balance} ₽</b>
 
+auto_renew_status_on: "Enabled"
+auto_renew_status_off: "Disabled"
 auto_renew_enabled_notice: "✅ Auto-renewal enabled"
 auto_renew_disabled_notice: "⏸ Auto-renewal disabled"
 auto_renew_insufficient: |-

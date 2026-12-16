@@ -99,6 +99,11 @@ async def build_profile_text(
         user_marz = await get_marzban_user(user_id)
 
     balance = kopecks_to_rub(await db_manage.get_balance(user_id))
+    auto_renew_status = (
+        _("auto_renew_status_on")
+        if await db_manage.get_auto_renew(user_id)
+        else _("auto_renew_status_off")
+    )
 
     if user_marz is None:
         return _(
@@ -106,6 +111,7 @@ async def build_profile_text(
             user_id=user_id,
             language=language,
             balance=balance,
+            auto_renew_status=auto_renew_status,
         )
 
     # Экранируем URL перед вставкой в <code>-блок шаблона
@@ -124,12 +130,12 @@ async def build_profile_text(
         expire_text=_expire_text(user_marz.expire),
         full_subscription_url=full_subscription_url,
         balance=balance,
+        auto_renew_status=auto_renew_status,
     )
 
 
-# Обработчик кнопки "Профиль"
-@dp.callback_query(F.data == "btn_profile")
-async def profile_handler(query: CallbackQuery, state: FSMContext):
+async def _render_profile(query: CallbackQuery, state: FSMContext) -> None:
+    """Показывает экран профиля (с учётом текущего автопродления)."""
     await state.clear()
 
     user_id = query.from_user.id
@@ -148,10 +154,36 @@ async def profile_handler(query: CallbackQuery, state: FSMContext):
         if user_marz is not None
         else None
     )
+    auto_renew = await db_manage.get_auto_renew(user_id)
 
     await edit_menu_with_image(
-        event=query, text=profile_text, reply_markup=profile_menu(subscription_url)
+        event=query,
+        text=profile_text,
+        reply_markup=profile_menu(subscription_url, auto_renew),
     )
+
+
+# Обработчик кнопки "Профиль"
+@dp.callback_query(F.data == "btn_profile")
+async def profile_handler(query: CallbackQuery, state: FSMContext):
+    await _render_profile(query, state)
+
+
+# Переключатель автопродления в профиле
+@dp.callback_query(F.data == "profile_toggle_autorenew")
+async def profile_toggle_autorenew_handler(query: CallbackQuery, state: FSMContext):
+    await state.clear()
+
+    user_id = query.from_user.id
+    current = await db_manage.get_auto_renew(user_id)
+    new_value = not current
+    await db_manage.set_auto_renew(user_id, new_value)
+
+    await query.answer(
+        _("auto_renew_enabled_notice") if new_value else _("auto_renew_disabled_notice")
+    )
+
+    await _render_profile(query, state)
 
 
 # Обработчик кнопки "Язык"
@@ -187,9 +219,12 @@ async def _lang_changed(
         if user_marz is not None
         else None
     )
+    auto_renew = await db_manage.get_auto_renew(user_id)
 
     await edit_menu_with_image(
-        event=query, text=profile_text, reply_markup=profile_menu(subscription_url)
+        event=query,
+        text=profile_text,
+        reply_markup=profile_menu(subscription_url, auto_renew),
     )
 
 

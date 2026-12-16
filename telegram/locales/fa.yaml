@@ -11,7 +11,7 @@ btn_create_deep_link: "🔗 ایجاد لینک اشتراک"
 
 # Кнопки пользовательского меню
 btn_buy: "💳 خرید اشتراک" # callback_data='buy'
-btn_balance: "💰 موجودی" # callback_data='balance'
+btn_balance: "💰 شارژ موجودی" # callback_data='balance'
 btn_profile: "👤 پروفایل" # callback_data='btn_profile'
 btn_back: "👈 بازگشت"
 btn_rules_accept: "✅ قوانین را می‌پذیرم"
@@ -61,6 +61,7 @@ profile_text: |-
   👤 <b>شناسه:</b> {user_id}
   🌐 <b>زبان:</b> {language}
   💰 <b>موجودی:</b> {balance} ₽
+  🔄 <b>تمدید خودکار:</b> {auto_renew_status}
 
   {emoji} <b>وضعیت:</b> {status}
   📊 <b>مصرف ترافیک: {lifetime_used_gb:.2f} گیگابایت</b>
@@ -74,6 +75,7 @@ profile_text_no_key: |-
   👤 <b>شناسه:</b> {user_id}
   🌐 <b>زبان:</b> {language}
   💰 <b>موجودی:</b> {balance} ₽
+  🔄 <b>تمدید خودکار:</b> {auto_renew_status}
 
   ❌ شما کلید ЖКХ ندارید
 
@@ -89,7 +91,7 @@ language_changed_en: "✅ زبان به انگلیسی تغییر یافت"
 language_changed_fa: "✅ زبان به فارسی تغییر یافت"
 
 start_help_message: |-
-  🏢 <b>ЖКХ VPN</b> — VPN خانگی شما
+  🏢 <b>JKH VPN</b> — VPN خانگی شما
 
   دسترسی سریع و پایدار از هر دستگاهی: iOS، Android، PC.
 
@@ -388,6 +390,8 @@ balance_topup_success_stars: |-
   واریز: <b>{amount} ₽</b>
   موجودی فعلی: <b>{balance} ₽</b>
 
+auto_renew_status_on: "روشن"
+auto_renew_status_off: "خاموش"
 auto_renew_enabled_notice: "✅ تمدید خودکار روشن شد"
 auto_renew_disabled_notice: "⏸ تمدید خودکار خاموش شد"
 auto_renew_insufficient: |-

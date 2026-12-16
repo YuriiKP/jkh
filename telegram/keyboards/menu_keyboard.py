@@ -197,7 +197,7 @@ def user_qr_code_menu():
     return builder.as_markup()
 
 
-def profile_menu(subscription_url: str | None = None):
+def profile_menu(subscription_url: str | None = None, auto_renew: bool = False):
     """Меню профиля пользователя (с информацией о ключе)."""
     builder = InlineKeyboardBuilder()
 
@@ -206,13 +206,17 @@ def profile_menu(subscription_url: str | None = None):
 
     builder.button(text=_("btn_how_to_connect"), callback_data="how_to_connect")
     builder.button(text=_("btn_get_qr_code"), callback_data="get_qr_code")
+    builder.button(
+        text=_("btn_auto_renew_on") if auto_renew else _("btn_auto_renew_off"),
+        callback_data="profile_toggle_autorenew",
+    )
     builder.button(text=_("btn_language"), callback_data="language")
     builder.button(text=_("btn_back_to_main"), callback_data="start")
 
     if subscription_url:
-        builder.adjust(1, 2, 2)
+        builder.adjust(1, 2, 1, 2)
     else:
-        builder.adjust(2, 2)
+        builder.adjust(2, 1, 2)
     return builder.as_markup()
 
 
