@@ -16,6 +16,9 @@ logger = logging.getLogger(__name__)
 # Одно уведомление админам на пачку скриншотов одного пользователя.
 _notify_tasks: dict[int, asyncio.Task] = {}
 NOTIFY_DELAY_SECONDS = 2.0
+# Одно подтверждение пользователю на отправляемый альбом.
+_confirm_tasks: dict[int, asyncio.Task] = {}
+CONFIRM_DELAY_SECONDS = 1.2
 _bot_username: str | None = None
 
 
@@ -78,6 +81,33 @@ def _schedule_admin_notify(user_id: int) -> None:
     _notify_tasks[user_id] = asyncio.create_task(_notify_later(user_id))
 
 
+async def _send_confirmation(chat_id: int, text: str, markup) -> None:
+    try:
+        await bot.send_message(chat_id=chat_id, text=text, reply_markup=markup)
+    except Exception as e:
+        logger.warning("Не удалось отправить подтверждение скриншота: %s", e)
+
+
+async def _confirm_later(
+    user_id: int, chat_id: int, text: str, markup
+) -> None:
+    try:
+        await asyncio.sleep(CONFIRM_DELAY_SECONDS)
+    except asyncio.CancelledError:
+        return
+    _confirm_tasks.pop(user_id, None)
+    await _send_confirmation(chat_id, text, markup)
+
+
+def _schedule_confirm(user_id: int, chat_id: int, text: str, markup) -> None:
+    old = _confirm_tasks.pop(user_id, None)
+    if old is not None and not old.done():
+        old.cancel()
+    _confirm_tasks[user_id] = asyncio.create_task(
+        _confirm_later(user_id, chat_id, text, markup)
+    )
+
+
 async def _save_screenshot(message: Message) -> None:
     if message.from_user is None:
         return
@@ -94,7 +124,14 @@ async def _save_screenshot(message: Message) -> None:
 
     await db_manage.add_free_vpn_screenshot(message.from_user.id, file_id)
     _schedule_admin_notify(message.from_user.id)
-    await message.answer(_("free_vpn_screenshot_received"))
+
+    text = _("free_vpn_screenshot_received")
+    markup = free_vpn_send_menu()
+    if message.media_group_id:
+        # Альбом приходит несколькими сообщениями — подтверждаем один раз.
+        _schedule_confirm(message.from_user.id, message.chat.id, text, markup)
+    else:
+        await _send_confirmation(message.chat.id, text, markup)
 
 
 @dp.message(StateFreeVpn.screenshots, F.photo | F.document)

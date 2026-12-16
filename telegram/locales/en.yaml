@@ -443,33 +443,33 @@ free_vpn_text: |-
   ✍️ <b>Leave a comment</b>
   Write a comment under the video mentioning the bot. Tap any option below to copy:
 
-  <code>«I use {bot_username}, it bypasses whitelists, never let me down»</code>
+  <code>«I use {bot_username}, it's stable and works fine»</code>
 
-  <code>«Try {bot_username}, it bypasses whitelists, there's a free plan»</code>
+  <code>«Try {bot_username}, it works great for me»</code>
 
-  <code>«I recommend {bot_username}, it bypasses whitelists, works flawlessly»</code>
+  <code>«I recommend {bot_username}, good speed, no lag»</code>
 
-  <code>«{bot_username}, the best bypass, no lag, recommended»</code>
+  <code>«{bot_username} is just what you need, I use it and I'm happy»</code>
 
-  <code>«I use {bot_username}, the best bypass, high speed, always works»</code>
+  <code>«I use {bot_username}, it suits me, recommended»</code>
 
-  <code>«I have {bot_username}, unlimited traffic, there's a free plan»</code>
+  <code>«I have {bot_username}, works without problems, try it»</code>
 
-  <code>«Right now {bot_username} is the best, bypasses jammers and low ping»</code>
+  <code>«{bot_username} is a great option, worth trying»</code>
 
   📸 <b>Send screenshots to bot</b>
-  Take a screenshot of your published comment — with the text and the video visible — and send it to the bot chat. You can send several at once, each as a separate message. We review manually, usually within a day; for each approved one — <b>{reward} ₽</b> to balance.
+  Take a screenshot of your published comment — with the text and the video visible — and send it to the bot chat. You can send several photos at once (as an album) or one by one. We review manually, usually within a day; for each approved one — <b>{reward} ₽</b> to balance.
 
   After you send screenshots, admins will get a notification and review them.
 
 free_vpn_send_text: |-
   📸 <b>Sending screenshots</b>
 
-  Send the screenshot(s) of your published comment. Several at once is fine — each photo message is a separate screenshot.
+  Send the screenshot(s) of your published comment. You can send several photos at once (as an album) or one by one.
 
   When you're done, press «Main menu».
 
-free_vpn_screenshot_received: "✅ Screenshot received. Send more or press «Main menu»."
+free_vpn_screenshot_received: "✅ Screenshot accepted. You can send more or press «Main menu»."
 free_vpn_send_only_screenshots: "📸 Please send screenshot(s) as a photo message or press «Main menu»."
 
 free_vpn_admin_notify: |-
