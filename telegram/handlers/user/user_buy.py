@@ -170,6 +170,10 @@ async def confirm_subscribe_handler(query: CallbackQuery, state: FSMContext):
     if user_tg and str(user_tg[7]) == "true":
         await db_manage.update_user(user_id, trial="false")
 
+    # Покупка/продление подписки автоматически включает автопродление
+    # (пользователь может выключить его вручную позже).
+    await db_manage.set_auto_renew(user_id, True)
+
     await state.clear()
     balance = await db_manage.get_balance(user_id)
 

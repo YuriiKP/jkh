@@ -81,6 +81,8 @@ async def stars_payment_handler(message: Message):
 
     await db_manage.add_balance(user_id, kopecks)
     await credit_referral_bonus(db_manage, user_id, kopecks)
+    # Пополнение баланса автоматически включает автопродление.
+    await db_manage.set_auto_renew(user_id, True)
     balance = await db_manage.get_balance(user_id)
 
     # Фиксируем платёж в БД

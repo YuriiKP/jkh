@@ -297,6 +297,8 @@ async def _process_successful_payment(payment: YooKassaPayment, bot: Bot) -> boo
         # Пополняем баланс пользователя
         await db_manage.add_balance(user_id, amount_kopecks)
         await credit_referral_bonus(db_manage, user_id, amount_kopecks)
+        # Пополнение баланса автоматически включает автопродление.
+        await db_manage.set_auto_renew(user_id, True)
         balance = await db_manage.get_balance(user_id)
 
         # Сохраняем информацию о платеже в базе данных
