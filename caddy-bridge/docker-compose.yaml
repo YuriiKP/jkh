@@ -7,8 +7,6 @@
 # Caddy не терминирует TLS и не знает UUID: он только читает SNI и
 # перекидывает TCP на зарубежный сервер. Сертификаты и Xray — там.
 #
-# Запуск:
-#   docker compose up -d
 #
 # Образ должен быть с github.com/mholt/caddy-l4 — официальный `caddy` не подойдёт.
 # Если возьмёшь образ без CMD (например, ghcr.io/roamer7038/caddy-l4-docker),
@@ -20,9 +18,13 @@ services:
     container_name: caddy-sni
     restart: always
     ports:
+      - "80:80"
       - "443:443"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
 
-# caddy_data/caddy_config не нужны: бридж ничего не выпускает и не хранит.
-# Если позже захочешь терминировать TLS на самом Caddy — добавь их.
+volumes:
+  caddy_data:
+  caddy_config:

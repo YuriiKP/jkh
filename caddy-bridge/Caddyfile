@@ -1,6 +1,12 @@
 # SNI-бридж. Один :443, TLS НЕ терминируется — сертификаты и Xray живут
 # на зарубежных бэкендах. Меняешь только домены и IP:443 бэкендов.
-
+#
+# Проверка сети для страницы подписки:
+#   A-запись ru1.check.example.com → публичный IP этого моста;
+#   на втором мосту — свой ru2.check.example.com, а не оба имени в одном Caddyfile;
+#   порт 80 опубликован для HTTP-01 (TLS-ALPN на :443 занят layer4);
+#   имена проверок перечислены в CHECKS внутри templates/subscription/index.html.
+#   Сам /ping обслуживает сам бридж, а не зарубежные бэкенды.
 {
 	layer4 {
 		:443 {
@@ -25,6 +31,12 @@
 				proxy 203.0.113.12:443
 			}
 
+			# ---------- Проверка сети ----------
+			@check tls sni ru1.check.example.com
+			route @check {
+				proxy 127.0.0.1:8443
+			}
+
 			# ---------- Wildcard (как *.svo-boss.fun) ----------
 			# На бэкенде нужен wildcard-сертификат *.svo.example.net.
 			# @wild tls sni *.svo.example.net
@@ -38,4 +50,22 @@
 			}
 		}
 	}
+}
+
+ru1.check.example.com:8443 {
+	tls {
+		issuer acme {
+			disable_tlsalpn_challenge
+		}
+	}
+
+	route /ping {
+		header -Alt-Svc
+		header Access-Control-Allow-Origin *
+		header Timing-Allow-Origin *
+		header Cache-Control "no-store"
+		respond 204
+	}
+
+	respond 404
 }
