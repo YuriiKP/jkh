@@ -649,10 +649,19 @@
                 font-weight: 700;
                 color: var(--text-main);
             }
+            .net-summary[data-state="ok"] .net-verdict {
+                color: #4c6831;
+            }
             .net-detail {
                 margin: 4px 0 0;
                 font-size: 0.8rem;
                 color: var(--text-muted);
+            }
+            .net-advice {
+                margin: 8px 0 0;
+                font-size: 0.8rem;
+                line-height: 1.45;
+                color: var(--text-main);
             }
 
             .net-table {
@@ -684,13 +693,6 @@
             .net-table td {
                 white-space: nowrap;
                 font-weight: 700;
-            }
-            .net-host {
-                display: block;
-                margin-top: 2px;
-                font-size: 10px;
-                font-weight: 400;
-                color: var(--text-muted);
             }
             .net-result.is-ok {
                 color: #4c6831;
@@ -972,6 +974,11 @@
                                 <p id="net-detail" class="net-detail">
                                     Обычно это занимает не больше 5 секунд.
                                 </p>
+                                <p id="net-advice" class="net-advice" hidden>
+                                    Если VPN всё равно не работает — дело в
+                                    приложении или настройках устройства, а не в
+                                    сети.
+                                </p>
                             </div>
                         </div>
 
@@ -1136,6 +1143,7 @@
                 const summary = document.getElementById("net-summary");
                 const verdictEl = document.getElementById("net-verdict");
                 const detailEl = document.getElementById("net-detail");
+                const adviceEl = document.getElementById("net-advice");
                 const retryBtn = document.getElementById("net-retry");
                 const retryLabel = document.getElementById("net-retry-label");
 
@@ -1146,16 +1154,6 @@
 
                     label.scope = "row";
                     label.textContent = target.label;
-                    if (target.mode === "cors") {
-                        const host = document.createElement("span");
-                        host.className = "net-host mono";
-                        try {
-                            host.textContent = new URL(target.url).host;
-                        } catch (error) {
-                            host.textContent = target.url;
-                        }
-                        label.appendChild(host);
-                    }
 
                     cell.className = "net-result is-pending";
                     cell.textContent = "Проверяется…";
@@ -1237,6 +1235,7 @@
                         return results[target.key].state === "ok";
                     }).length;
                     const totalChecks = checkTargets.length;
+                    const allControlsOk = okControls === CONTROLS.length;
                     let state;
                     let verdict;
                     let detail;
@@ -1246,8 +1245,10 @@
                         verdict = "Проверки не настроены";
                         detail = "Добавьте адреса мостов в массив CHECKS.";
                     } else if (okChecks === totalChecks) {
-                        state = okControls > 0 ? "ok" : "warn";
-                        verdict = "Точки входа доступны";
+                        state = allControlsOk ? "ok" : "warn";
+                        verdict = allControlsOk
+                            ? "Всё доступно: оператор ничего не режет"
+                            : "Точки входа доступны";
                         detail =
                             "HTTPS-соединение проходит до всех точек входа.";
                     } else if (okChecks > 0) {
@@ -1291,6 +1292,11 @@
                     summary.dataset.state = state;
                     verdictEl.textContent = verdict;
                     detailEl.textContent = detail;
+                    adviceEl.hidden = !(
+                        totalChecks > 0 &&
+                        okChecks === totalChecks &&
+                        allControlsOk
+                    );
                 }
 
                 let running = false;
@@ -1306,6 +1312,7 @@
                     verdictEl.textContent = "Проверяем доступность…";
                     detailEl.textContent =
                         "Обычно это занимает не больше 5 секунд.";
+                    adviceEl.hidden = true;
                     targets.forEach(function (target) {
                         renderResult(target, { state: "pending" });
                     });
