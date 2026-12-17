@@ -470,22 +470,37 @@
                 align-items: center;
                 gap: 12px;
                 margin: 0 0 16px;
-                padding: 11px 8px;
-                border-top: 1px solid rgba(139, 111, 71, 0.25);
-                border-bottom: 1px solid rgba(139, 111, 71, 0.25);
-                background: rgba(232, 220, 200, 0.04);
+                min-height: 54px;
+                padding: 12px 14px;
+                border: 1px solid rgba(203, 185, 149, 0.55);
+                border-left: 3px solid #d7b57a;
+                border-radius: 3px;
+                background: linear-gradient(
+                    90deg,
+                    rgba(139, 111, 71, 0.36),
+                    rgba(232, 220, 200, 0.09)
+                );
+                box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
                 cursor: pointer;
                 list-style: none;
                 transition:
                     background 0.2s,
-                    border-color 0.2s;
+                    border-color 0.2s,
+                    transform 0.2s;
             }
             .net-panel > summary::-webkit-details-marker {
                 display: none;
             }
             .net-panel > summary:hover {
-                border-color: var(--border-gold);
-                background: var(--primary-dim);
+                border-color: #e2c590;
+                background: linear-gradient(
+                    90deg,
+                    rgba(139, 111, 71, 0.5),
+                    rgba(232, 220, 200, 0.14)
+                );
+            }
+            .net-panel > summary:active {
+                transform: translateY(1px);
             }
             .net-panel > summary:focus-visible {
                 outline: 2px solid var(--text-on-dark);
@@ -494,15 +509,55 @@
             .net-panel > summary .section-title {
                 flex: 1;
                 margin: 0;
+                color: var(--text-on-dark);
+                font-size: 0.82rem;
+                letter-spacing: 0.08em;
+            }
+            .net-panel > summary .section-title i {
+                color: #e2c590;
+                font-size: 0.95rem;
+            }
+            .net-panel-hint {
+                color: var(--text-muted-on-dark);
+                font-size: 9px;
+                letter-spacing: 0.06em;
+                text-transform: uppercase;
+                white-space: nowrap;
+            }
+            .net-panel[open] .net-panel-hint-closed,
+            .net-panel-hint-open {
+                display: none;
+            }
+            .net-panel[open] .net-panel-hint-open {
+                display: inline;
             }
             .net-panel-chevron {
-                margin-right: 8px;
-                color: var(--primary);
-                font-size: 0.75rem;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                flex: 0 0 32px;
+                width: 32px;
+                height: 32px;
+                border: 1px solid rgba(245, 240, 232, 0.35);
+                border-radius: 50%;
+                background: rgba(43, 36, 22, 0.35);
+                color: var(--text-on-dark);
+                transition: background 0.2s;
+            }
+            .net-panel-chevron::before {
+                content: "";
+                width: 7px;
+                height: 7px;
+                border-right: 2px solid currentColor;
+                border-bottom: 2px solid currentColor;
+                transform: translateY(-2px) rotate(45deg);
                 transition: transform 0.2s;
             }
             .net-panel[open] .net-panel-chevron {
-                transform: rotate(180deg);
+                background: var(--primary);
+            }
+            .net-panel[open] .net-panel-chevron::before {
+                transform: translateY(2px) rotate(-135deg);
             }
             .net-retry {
                 display: inline-flex;
@@ -658,8 +713,8 @@
             }
             @media (max-width: 480px) {
                 .net-panel > summary {
-                    gap: 8px;
-                    padding: 10px 4px;
+                    gap: 10px;
+                    padding: 13px 12px;
                 }
                 .net-card {
                     padding: 14px;
@@ -668,11 +723,16 @@
                     font-size: 0.8rem;
                 }
             }
+            @media (max-width: 360px) {
+                .net-panel-hint {
+                    display: none;
+                }
+            }
             @media (prefers-reduced-motion: reduce) {
                 .net-summary[data-state="checking"] .net-dot {
                     animation: none;
                 }
-                .net-panel-chevron {
+                .net-panel-chevron::before {
                     transition: none;
                 }
             }
@@ -876,10 +936,14 @@
                             <i class="fa-solid fa-satellite-dish"></i>
                             Проверка сети
                         </span>
-                        <i
-                            class="fa-solid fa-chevron-down net-panel-chevron"
+                        <span class="net-panel-hint mono">
+                            <span class="net-panel-hint-closed">развернуть</span>
+                            <span class="net-panel-hint-open">свернуть</span>
+                        </span>
+                        <span
+                            class="net-panel-chevron"
                             aria-hidden="true"
-                        ></i>
+                        ></span>
                     </summary>
 
                     <div class="card net-card">
