@@ -38,7 +38,7 @@ class User(Base):
     trial = Column(String(5), default="true")
     rules_accepted = Column(Boolean, default=False)
     balance = Column(Integer, default=0)  # баланс в копейках
-    auto_renew = Column(Boolean, default=True)  # автопродление (включено по умолчанию)
+    auto_renew = Column(Boolean, default=False)  # автопродление (выключено по умолчанию)
     last_auto_renew = Column(DateTime, nullable=True)  # время последнего автопродления
     referrer_id = Column(BigInteger, nullable=True)  # кто пригласил (реферал)
     referral_earnings = Column(Integer, default=0)  # заработок с рефералов (копейки)
@@ -109,7 +109,7 @@ class DB_M:
     # при старте бота (MySQL create_all не меняет существующие таблицы).
     _NEW_USER_COLUMNS: dict[str, str] = {
         "balance": "INTEGER NOT NULL DEFAULT 0",
-        "auto_renew": "BOOLEAN NOT NULL DEFAULT TRUE",
+        "auto_renew": "BOOLEAN NOT NULL DEFAULT FALSE",
         "last_auto_renew": "DATETIME NULL",
         "referrer_id": "BIGINT NULL",
         "referral_earnings": "INTEGER NOT NULL DEFAULT 0",
@@ -132,7 +132,6 @@ class DB_M:
         async with self.engine.begin() as conn:
             await conn.run_sync(Base.metadata.create_all)
         await self._add_missing_columns()
-        await self._backfill_auto_renew_default()
 
     async def _add_missing_columns(self) -> None:
         """Добавляет недостающие колонки к существующей таблице users (миграция)."""
@@ -158,23 +157,6 @@ class DB_M:
                 logger.info("Добавлена колонка users.%s", name)
             except Exception as e:
                 logger.warning("Не удалось добавить колонку users.%s: %s", name, e)
-
-    async def _backfill_auto_renew_default(self) -> None:
-        """
-        Включает автопродление существующим пользователям, у которых оно ещё
-        не было тронуто (колонка появилась со значением по умолчанию False).
-
-        Идемпотентно: пользователь, который осознанно выключил автопродление,
-        имеет last_auto_renew != NULL и под условие не попадает.
-        """
-        async with self.async_session() as session:
-            stmt = (
-                update(User)
-                .where(User.auto_renew.is_(False), User.last_auto_renew.is_(None))
-                .values(auto_renew=True, last_auto_renew=datetime.now())
-            )
-            await session.execute(stmt)
-            await session.commit()
 
     async def add_new_user(
         self,
@@ -202,8 +184,6 @@ class DB_M:
                     language=language,
                     trial="true",
                     rules_accepted=rules_accepted,
-                    auto_renew=True,
-                    last_auto_renew=datetime.now(),
                     referrer_id=referrer_id,
                 )
                 session.add(new_user)
