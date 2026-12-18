@@ -46,7 +46,7 @@ def _to_naive_datetime(value: datetime | int | None) -> datetime:
 
     result = datetime.fromtimestamp(value) if isinstance(value, int) else value
     if result.tzinfo is not None:
-        result = result.replace(tzinfo=None)
+        result = result.astimezone().replace(tzinfo=None)
     return result
 
 

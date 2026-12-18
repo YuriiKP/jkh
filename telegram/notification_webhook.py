@@ -11,6 +11,7 @@ from aiohttp import web
 from locales import Locales, setup_context
 from locales import get_text as _
 from storage import DB_M
+from tariffs import PRICE_PER_DAY_KOPECKS
 from utils.marzban_api import MarzbanAPIError
 from utils.user_template import UserTemplateError, UserTemplateService
 
@@ -72,14 +73,27 @@ def register_pasarguard_notification_route(
             )
             return False
 
+    async def _auto_renewal_covers_expense(user_id: int) -> bool:
+        """Автопродление само оплатит продление — уведомлять не нужно."""
+        if not await db_manage.get_auto_renew(user_id):
+            return False
+        return await db_manage.get_balance(user_id) >= PRICE_PER_DAY_KOPECKS
+
     async def _handle_days_left(payload: dict[str, Any], user_id: int) -> web.Response:
-        """Напоминание о скором окончании подписки (поведение не менялось)."""
+        """Напоминание о скором окончании подписки."""
         try:
             days_left = int(payload.get("days_left", 0))
         except (ValueError, TypeError):
             return web.json_response(
                 {"ok": False, "error": "invalid_payload"}, status=400
             )
+
+        if await _auto_renewal_covers_expense(user_id):
+            logger.info(
+                "Напоминание об окончании подписки не отправлено: оплатит автопродление | user_id: %s",
+                user_id,
+            )
+            return web.json_response({"ok": True, "sent": False, "reason": "auto_renew"})
 
         event_id = _stable_event_id(payload)
 
@@ -104,10 +118,19 @@ def register_pasarguard_notification_route(
         Подписка закончилась: применяем шаблон (если он настроен) и уведомляем
         пользователя.
 
-        Уведомление отправляется ВСЕГДА, даже если шаблон не настроен или
-        применить его не удалось: иначе пользователь не узнает, что подписка
-        закончилась, и не сможет её продлить.
+        Если включено автопродление и на балансе хватает денег на сутки,
+        событие игнорируется целиком: подписку продлит автопродление, поэтому
+        ни шаблон, ни уведомление не нужны. Если автопродление не оплатит
+        продление, уведомление отправляется всегда, даже если шаблон не
+        настроен или применить его не удалось.
         """
+        if await _auto_renewal_covers_expense(user_id):
+            logger.info(
+                "Уведомление об окончании подписки не отправлено: оплатит автопродление | user_id: %s",
+                user_id,
+            )
+            return web.json_response({"ok": True, "sent": False, "reason": "auto_renew"})
+
         # Для дедупликации берём только стабильные поля: повторная доставка
         # того же события даст тот же id, а новое истечение (после продления) — новый.
         user_payload = payload.get("user") or {}

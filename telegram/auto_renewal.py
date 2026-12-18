@@ -27,19 +27,35 @@ RENEWAL_PERIOD_HOURS = 24
 
 
 def _as_naive(value: datetime | None) -> datetime | None:
-    """Приводит datetime к naive, чтобы корректно сравнивать с datetime.now()."""
+    """Приводит datetime к локальному naive, чтобы сравнивать с datetime.now()."""
     if value is None:
         return None
     if value.tzinfo is not None:
-        return value.replace(tzinfo=None)
+        return value.astimezone().replace(tzinfo=None)
     return value
 
 
-def _is_due(last_auto_renew: datetime | None, now: datetime) -> bool:
+def _is_due(
+    last_auto_renew: datetime | None,
+    now: datetime,
+    expire: datetime | int | None = None,
+) -> bool:
     """Пора ли выполнять автопродление для пользователя."""
     last = _as_naive(last_auto_renew)
     if last is None:
         return True
+
+    # Если автопродление включили незадолго до конца подписки, суточный
+    # интервал ещё не истёк, а продлить нужно успеть до её окончания.
+    if expire is not None:
+        if isinstance(expire, (int, float)):
+            expire = datetime.fromtimestamp(expire)
+        expire = _as_naive(expire)
+        if expire is not None and expire - now <= timedelta(
+            hours=RENEWAL_PERIOD_HOURS
+        ):
+            return True
+
     return (now - last) >= timedelta(hours=RENEWAL_PERIOD_HOURS)
 
 
@@ -48,9 +64,6 @@ async def _process_due_renewals(db_manage, subscription_service, bot, locale) ->
     now = datetime.now()
 
     for user_id, balance, last_auto_renew in users:
-        if not _is_due(last_auto_renew, now):
-            continue
-
         # Автопродление применимо только к активной подписке. Если активной
         # подписки нет (пользователь не покупал её или она истекла) — молча
         # выключаем автопродление: продлевать нечего и уведомлять не о чем.
@@ -62,6 +75,9 @@ async def _process_due_renewals(db_manage, subscription_service, bot, locale) ->
 
         if active_user is None:
             await db_manage.set_auto_renew(user_id, False)
+            continue
+
+        if not _is_due(last_auto_renew, now, active_user.expire):
             continue
 
         # Определяем язык пользователя для уведомлений.

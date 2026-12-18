@@ -50,9 +50,9 @@ def _expire_text(expire) -> str:
             expire_date = datetime.fromtimestamp(expire)
         else:
             expire_date = expire
-            # Если datetime имеет timezone, конвертируем в naive datetime для сравнения
+            # Переводим в локальное время, чтобы сравнить с datetime.now().
             if expire_date.tzinfo is not None:
-                expire_date = expire_date.replace(tzinfo=None)
+                expire_date = expire_date.astimezone().replace(tzinfo=None)
 
         # Вычисляем оставшиеся дни (используем naive datetime для сравнения)
         now = datetime.now()
