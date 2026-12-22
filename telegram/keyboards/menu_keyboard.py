@@ -31,9 +31,15 @@ def _duration_label(days: int) -> str:
 def user_menu(trial: str, subscription_url: str | None = None):
     """Главное меню пользователя."""
     builder = InlineKeyboardBuilder()
+    rows = []
+
+    if trial == "true":
+        builder.button(text=_("btn_trial_buy"), callback_data="trial_bay", style="primary")
+        rows.append(1)  # пробный период
 
     if subscription_url:
         builder.button(text=_("btn_connect"), url=subscription_url, style="primary")
+        rows.append(1)
 
     builder.button(text=_("btn_balance"), callback_data="balance", style="primary")
     builder.button(text=_("btn_buy"), callback_data="buy", style="primary")
@@ -41,17 +47,9 @@ def user_menu(trial: str, subscription_url: str | None = None):
     builder.button(text=_("btn_referral"), callback_data="referral")
     builder.button(text=_("btn_free_vpn"), callback_data="free_vpn")
 
-    if trial == "true":
-        builder.button(text=_("btn_trial_buy"), callback_data="trial_bay", style="primary")
-
-    rows = []
-    if subscription_url:
-        rows.append(1)
     rows.append(2)  # баланс + подписка
     rows.append(2)  # профиль + рефералы
     rows.append(1)  # бесплатный VPN
-    if trial == "true":
-        rows.append(1)  # пробный период
     builder.adjust(*rows)
 
     return builder.as_markup()

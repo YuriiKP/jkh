@@ -55,5 +55,7 @@ async def trial_buy_handler(query: CallbackQuery, state: FSMContext):
     full_url = get_full_subscription_url(user_marz.subscription_url)
     text = _("trial_days_text", full_url=full_url)
     await edit_menu_with_image(
-        event=query, text=text, reply_markup=user_menu(trial="false")
+        event=query,
+        text=text,
+        reply_markup=user_menu(trial="false", subscription_url=full_url),
     )
